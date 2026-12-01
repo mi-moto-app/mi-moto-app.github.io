@@ -57,6 +57,7 @@ input,textarea{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg)
 .spec{background:var(--panel);border-radius:12px;padding:10px 12px}
 .spec span{display:block;color:var(--mute);font-size:13px}
 .spec b{font:700 22px/1.15 'Barlow Condensed',sans-serif}
+.spec{cursor:pointer;border:1px solid transparent}.spec:hover{border-color:var(--line)}.spec.empty b{color:var(--mute);font:500 15px/1.6 Barlow,sans-serif}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
 nav .wrap{display:grid;grid-template-columns:repeat(4,1fr)}
 nav button{border:0;border-radius:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;color:var(--mute);min-height:64px}
@@ -182,7 +183,7 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
     <div class="seg" id="planMode" role="group" aria-label="Ver el plan"><button type="button" data-m="lista" aria-pressed="true">Lista</button><button type="button" data-m="km" aria-pressed="false">Por km</button><button type="button" data-m="fecha" aria-pressed="false">Por fecha</button></div>
     <div id="allList"></div>
     <h2>Mi moto</h2>
-    <p class="note">Viene con los datos de la Zontes 368G. Si tu moto es otra, pide a una IA (ChatGPT, Gemini, Claude…) que lea tu manual y lo rellene, o cámbialo a mano.</p>
+    <p class="note">Los datos rápidos vienen en blanco: toca cada uno en Inicio para rellenarlo, o pide a una IA (ChatGPT, Gemini, Claude…) que lea tu manual y los rellene. El plan viene con el de la Zontes 368G; cámbialo si tu moto es otra.</p>
     <div class="btns"><button type="button" class="pri" id="aiFill">Rellenar con una IA</button><button type="button" id="edSpecs">Editar datos rápidos</button><button type="button" id="edPlan">Editar plan de mantenimiento</button></div>
     <h2>Historial</h2>
     <div class="card" id="logList"></div>
@@ -257,7 +258,8 @@ const DEF_T=[
  {id:'brake',n:'Líquido de frenos',m:24,w:'Taller'},
  {id:'cool',n:'Refrigerante',km:30000,m:36,w:'Taller',d:'540 cc en total, 240 cc en el vaso de expansión.'},
 ];
-const DEF_SPECS=[['Refrigerante','540 cc','Anticongelante de etilenglicol para radiadores de aluminio'],['Aceite motor','1,55 l','10W-40 sintético, API SN (p. ej. Motul 7100). 1,75 l si se cambia el filtro'],['Aceite transmisión','200 cc','SAE 80W-90'],['Depósito','17,5 l'],['Bujía','LMAR8A-9'],['Batería','12V 6Ah'],['Neumático delantero','110/70-17'],['Neumático trasero','150/70-14']];
+const ZONTES_SPECS=[['Refrigerante','540 cc','Anticongelante de etilenglicol para radiadores de aluminio'],['Aceite motor','1,55 l','10W-40 sintético, API SN (p. ej. Motul 7100). 1,75 l si se cambia el filtro'],['Aceite transmisión','200 cc','SAE 80W-90'],['Depósito','17,5 l'],['Bujía','LMAR8A-9'],['Batería','12V 6Ah'],['Neumático delantero','110/70-17'],['Neumático trasero','150/70-14']];
+const DEF_SPECS=ZONTES_SPECS.map(x=>[x[0],'','']);
 
 let S={odo:0,since:today(),done:{},log:[],setup:false};
 let routes=[];
@@ -322,7 +324,7 @@ function render(){
   $('#nextList').innerHTML=all.slice(0,4).map(x=>rowHtml(x,false)).join('');
   $('#allList').innerHTML=planHtml(all);
   $('#logList').innerHTML=S.log.length?S.log.slice().reverse().map(l=>`<div class="row"><div><b>${esc((T.find(t=>t.id===l.task)||{}).n||l.task)}</b><div class="meta">${esc(fdate(l.date))} · ${fmt(l.km)} km</div></div><span class="btns"><button class="sm" data-edit="${esc(l.id)}">Editar</button><button class="sm" data-undo="${esc(l.id)}">Quitar</button></span></div>`).join(''):'<p class="note">Aún no has apuntado nada. Cuando hagas una revisión o un cambio, pulsa «Hecho» arriba.</p>';
-  $('#specs').innerHTML=SPECS.length?SPECS.map(([a,b,c])=>`<div class="spec"><span>${esc(a)}</span><b>${esc(b)}</b>${c?`<span>${esc(c)}</span>`:''}</div>`).join(''):'<p class="note">Sin datos. Añádelos en Mantenimiento → Mi moto.</p>';
+  $('#specs').innerHTML=SPECS.length?SPECS.map(([a,b,c],i)=>`<div class="spec${b?'':' empty'}" data-spec="${i}" role="button" tabindex="0"><span>${esc(a)}</span><b>${b?esc(b):'Toca para rellenar'}</b>${c?`<span>${esc(c)}</span>`:''}</div>`).join(''):'<p class="note">Sin datos. Añádelos en Mantenimiento → Mi moto.</p>';
   drawGauge();renderRoutes();
 }
 const gro=new ResizeObserver(drawGauge);gro.observe($('#gauge'));
@@ -356,16 +358,18 @@ function editList(title,intro,rows,rowFn,blank,onSave,reset){dlg.classList.add('
   $('#edAdd').onclick=()=>{L_.insertAdjacentHTML('beforeend',rowFn(blank));L_.lastElementChild.querySelector('input').focus()};
   if(reset)$('#edReset').onclick=()=>{L_.innerHTML=reset.map(rowFn).join('')};
   const close=()=>{dlg.close();dlg.classList.remove('wide')};$('#dNo').onclick=close;$('#dOk').onclick=()=>{onSave(L_);close();applyCfg();render();save()};dF.onkeydown=null;dlg.showModal();dlg.scrollTop=0}
-$('#edSpecs').onclick=()=>editList('Datos rápidos','Los que salen en Inicio. Cópialos de tu manual.',SPECS,specRow,['','',''],L_=>{S.specs=[...L_.querySelectorAll('.sp')].map(r=>['a','b','c'].map(k=>r.querySelector('.'+k).value.trim().slice(0,120))).filter(x=>x[0]||x[1])},DEF_SPECS);
+$('#specs').onclick=e=>{const el=e.target.closest('[data-spec]');if(!el)return;const i=+el.dataset.spec;const x=SPECS[i];
+  ask(`<h3>${esc(x[0])}</h3><label for="fSv">Valor</label><input id="fSv" name="v" value="${esc(x[1]||'')}" placeholder="Por ejemplo 1,2 l"><label for="fSn">Nota (opcional)</label><input id="fSn" name="n" value="${esc(x[2]||'')}" placeholder="Tipo, marca…">`,fd=>{const arr=SPECS.map(y=>y.slice());arr[i]=[x[0],String(fd.get('v')||'').trim().slice(0,60),String(fd.get('n')||'').trim().slice(0,120)];S.specs=arr;applyCfg();render();save()})};
+$('#edSpecs').onclick=()=>editList('Datos rápidos','Los que salen en Inicio. Cópialos de tu manual.',SPECS,specRow,['','',''],L_=>{S.specs=[...L_.querySelectorAll('.sp')].map(r=>['a','b','c'].map(k=>r.querySelector('.'+k).value.trim().slice(0,120))).filter(x=>x[0])},ZONTES_SPECS);
 $('#edPlan').onclick=()=>editList('Plan de mantenimiento','Pon cada cuántos km o meses toca cada cosa, según la tabla de tu manual. Deja vacío lo que no aplique.',T,taskRow,{w:'Taller'},L_=>{const num=v=>{const n=Math.round(+v);return n>0?n:undefined};
   const out=[...L_.querySelectorAll('.tk')].map((r,i)=>{const g=k=>r.querySelector('.'+k).value.trim();const t={id:r.dataset.id||('t'+Date.now().toString(36)+i),n:g('n').slice(0,80),km:num(g('km')),m:num(g('m')),first:num(g('first')),fm:num(g('fm')),w:g('w'),d:g('d').slice(0,200)};for(const k in t)if(t[k]===undefined||t[k]==='')delete t[k];return t}).filter(t=>t.n&&(t.km||t.m));
   S.tasks=out.length?out:null},DEF_T);
 const AI_PROMPT=`Te adjunto el manual de usuario de mi moto. Léelo (sobre todo las especificaciones técnicas y la tabla de mantenimiento periódico) y devuélveme SOLO un bloque de código JSON, sin explicaciones, con este formato exacto:
 
-{"modelo":"Marca Modelo","datos":[["Aceite motor","1,5 l","viscosidad y tipo"],["Refrigerante","1,2 l","tipo"],["Aceite transmisión","200 cc","tipo"],["Depósito","13 l",""],["Bujía","referencia",""],["Batería","12V 6Ah",""],["Neumático delantero","110/70-17","presión si aparece"],["Neumático trasero","150/70-14","presión si aparece"]],"plan":[{"n":"Cambio de aceite motor","km":6000,"m":12,"first":1000,"fm":3,"w":"Taller","d":"nota breve"}]}
+{"modelo":"Marca Modelo","datos":[["Refrigerante","1,2 l","tipo"],["Aceite motor","1,5 l","viscosidad y tipo"],["Aceite transmisión","200 cc","tipo"],["Depósito","13 l",""],["Bujía","referencia",""],["Batería","12V 6Ah",""],["Neumático delantero","110/70-17","presión si aparece"],["Neumático trasero","150/70-14","presión si aparece"]],"plan":[{"n":"Cambio de aceite motor","km":6000,"m":12,"first":1000,"fm":3,"w":"Taller","d":"nota breve"}]}
 
 Reglas:
-- "datos": las cifras útiles del manual (capacidades, bujía, batería, neumáticos…). Cambia o quita filas según tu moto. No inventes nada que no esté en el manual.
+- "datos": usa exactamente esas 8 filas con esos nombres y rellena el valor con lo que diga el manual. Si un dato no aparece, deja el valor vacío (""). No inventes nada.
 - "plan": una entrada por cada tarea de la tabla de mantenimiento que toque cambiar, sustituir, engrasar o revisar cada cierto tiempo.
 - "km" = cada cuántos km; "m" = cada cuántos meses. Números enteros sin puntos. Quita el campo si no aplica.
 - "first" y "fm" = km y meses de la primera vez, solo si es distinta de las siguientes.
@@ -381,7 +385,7 @@ $('#aiFill').onclick=()=>{dlg.classList.add('wide');
   $('#aiCopy').onclick=async()=>{try{await navigator.clipboard.writeText(AI_PROMPT);$('#aiCopy').textContent='Copiado ✓'}catch(e){$('#aiP').select();document.execCommand('copy');$('#aiCopy').textContent='Copiado ✓'}};
   $('#dNo').onclick=close;
   $('#dOk').onclick=()=>{const r=parseAI($('#aiR').value);if(typeof r==='string'){$('#aiN').textContent=r;return}
-    if(r.datos.length)S.specs=r.datos;if(r.plan.length)S.tasks=r.plan;if(r.modelo&&!S.nombre)S.nombre=('Mi '+r.modelo).slice(0,30);
+    if(r.datos.length){const nk=v=>norm(v).replace(/[^a-z]/g,'');const base=SPECS.map(y=>y.slice());const used=new Set();for(const b of base){const m=r.datos.findIndex((d,k)=>!used.has(k)&&(nk(d[0])===nk(b[0])||nk(d[0]).startsWith(nk(b[0]).slice(0,8))));if(m>=0){used.add(m);b[1]=r.datos[m][1];b[2]=r.datos[m][2]}}r.datos.forEach((d,k)=>{if(!used.has(k))base.push(d)});S.specs=base}if(r.plan.length)S.tasks=r.plan;if(r.modelo&&!S.nombre)S.nombre=('Mi '+r.modelo).slice(0,30);
     close();applyCfg();render();save();$('#hdrSub').textContent=`Listo: ${r.datos.length} datos y ${r.plan.length} tareas${r.modelo?' de '+r.modelo:''}. Revísalos.`};
   dF.onkeydown=null;dlg.showModal();dlg.scrollTop=0};
 function parseAI(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<a)return 'No encuentro el bloque de datos. Copia la respuesta entera de la IA.';
