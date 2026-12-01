@@ -210,7 +210,7 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
       <div class="live" id="live">Pulsa REC para empezar.<br>Deja la pantalla encendida mientras grabas.</div>
       <div class="rec"><div><b id="rKm">0,0</b><span>km</span></div><div><b id="rTime">0:00</b><span>tiempo</span></div><div><b id="rSpd">0</b><span>km/h media</span></div></div>
       <div class="recrow"><button class="recbtn" id="recBtn" aria-label="Empezar a grabar"><span>REC</span><i></i></button><button type="button" class="ghost sm" id="bigBtn" hidden>Pantalla grande</button></div>
-      <p class="note" id="recNote">Graba con el GPS del móvil o importa un GPX de otra app.</p><p style="text-align:center;margin:8px 0 0"><button type="button" class="ghost sm" id="simBtn">Simular viaje Motril → Granada</button></p>
+      <p class="note" id="recNote">Graba con el GPS del móvil o importa un GPX de otra app.</p>
     </div>
     <div class="tot" id="tot"></div><div class="months" id="months"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin:20px 0 10px"><h2 style="margin:0">Mis rutas</h2><button class="sm" type="button" id="gpxBtn">Importar GPX</button><input type="file" id="gpxFile" accept=".gpx,application/gpx+xml" hidden></div>
@@ -292,13 +292,13 @@ function drawGauge(){
   const x=due(T[0]);const nw=W<260;const r=Math.min(W/2-(nw?10:24),H-(nw?44:60)),cx=W/2,cy=r+(nw?14:26);
   const pt=(f,rr)=>[cx-Math.cos(f*Math.PI)*rr,cy-Math.sin(f*Math.PI)*rr];
   const arc=(f0,f1,rr)=>{const[p,q]=pt(f0,rr),[u,v]=pt(f1,rr);return `M${p} ${q}A${rr} ${rr} 0 0 1 ${u} ${v}`};
-  let ticks='';for(let i=0;i<=20;i++){const f=i/20,[a,b]=pt(f,r-14),[c,d]=pt(f,r-(i%5?24:32));ticks+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="var(--mute)" stroke-width="${i%5?1.5:3}"/>`}
+  let ticks='';for(let i=0;i<=20;i++){const f=i/20,[a,b]=pt(f,r-14),[c,d]=pt(f,r-(nw?(i%5?19:23):(i%5?24:32)));ticks+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="var(--mute)" stroke-width="${i%5?1.5:3}"/>`}
   const f=Math.min(1,Math.max(0,x.f));const ang=-90+f*180;
   const big=x.left==null?'—':x.left<=0?'¡Toca!':fmt(x.left);
   box.innerHTML=`<svg viewBox="0 0 ${W} ${H}"><path d="${arc(0,.6,r)}" stroke="#1f9d48" stroke-width="14" fill="none"/><path d="${arc(.6,.85,r)}" stroke="#f5c400" stroke-width="14" fill="none"/><path d="${arc(.85,1,r)}" stroke="#e0201f" stroke-width="14" fill="none"/>${ticks}
   <g class="needle" style="transform-origin:${cx}px ${cy}px;transform:rotate(${ang}deg)"><path d="M${cx-5} ${cy}L${cx} ${cy-r+30}L${cx+5} ${cy}z" fill="var(--red)"/></g><circle cx="${cx}" cy="${cy}" r="10" fill="var(--ink)"/>
-  <text x="${cx}" y="${cy-r*.42}" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="${Math.min(56,r*.42)}" fill="var(--ink)">${esc(big)}</text>
-  <text x="${cx}" y="${cy-r*.42+(nw?16:24)}" text-anchor="middle" font-size="${nw?11:15}" fill="var(--mute)">${x.left>0?(nw?'km a la revisión':'km para la revisión'):'revisión oficial'}</text>
+  <text x="${cx}" y="${cy-r*(nw?.36:.27)}" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="${Math.min(40,r*.3)}" fill="var(--ink)">${esc(big)}</text>
+  <text x="${cx}" y="${cy-r*(nw?.36:.27)+(nw?12:17)}" text-anchor="middle" font-size="${nw?10:13}" fill="var(--mute)">${x.left>0?(nw?'km':'km para la revisión'):(nw?'revisión':'revisión oficial')}</text>
   <text x="${cx}" y="${H-6}" text-anchor="middle" font-size="${nw?12:15}" fill="var(--ink)">${nw?'':'Próxima '}a los ${x.nk!=null?fmt(x.nk):'—'} km${x.nd?' o el '+esc(x.nd.toLocaleDateString('es-ES',{day:'numeric',month:'short'})):''}</text></svg>`;
 }
 
@@ -525,7 +525,7 @@ function simTrack(){const out=[];let t=0,seed=7;const rnd=()=>(seed=(seed*16807)
     if(i<12&&i%5===0)t+=30; // semáforos en Motril
     out.push([w[0],w[1],Math.round(t),Math.round(w[2]+(rnd()-.5)*4),v])}
   return out}
-$('#simBtn').onclick=()=>{if(rec)return;const T=simTrack();let i=0;
+if($('#simBtn'))$('#simBtn').onclick=()=>{if(rec)return;const T=simTrack();let i=0;
   rec={start:Date.now(),pts:[],km:0,sim:true,simT:0,acc:5};$('#dash').classList.add('on');$('#bigBtn').hidden=false;bigShow(true);$('#recBtn').setAttribute('aria-label','Parar y guardar');$('#recNote').textContent='Simulación en marcha (unas 40 veces más rápido de lo real).';
   simTimer=setInterval(()=>{if(!rec||!rec.sim){clearInterval(simTimer);return}rec.simT+=10;
     while(i<T.length&&T[i][2]<=rec.simT){const p=T[i++];const last=rec.pts.at(-1);if(last)rec.km+=hav(last,p);rec.pts.push(p.slice(0,4));rec.v=p[4]}
