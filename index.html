@@ -641,6 +641,7 @@ $('#bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
     if(typeof d.foto==='string'&&d.foto.startsWith('data:image/')){showFoto(d.foto);LS.set(K('z368-foto'),d.foto)}
     save();render();$('#bkNote').textContent='Copia cargada: '+S.log.length+' registros y '+routes.length+' rutas.'}
   catch(err){$('#bkNote').textContent='Ese archivo no es una copia de esta app.'}};
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 }
