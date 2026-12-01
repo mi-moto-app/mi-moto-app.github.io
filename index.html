@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#a8d8f8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Mi Moto</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a rider's garage companion
+   IDEA the bike's own TFT dash: odometer, service gauge, warning lights
+   PICTURE a large service gauge counting km to the next due job
+   COLOUR white / near-black ground, Zontes red band, green/amber/red status
+   TYPE Barlow Condensed (instrument digits) + Barlow
+   LAYOUT one centred app column, red header with odometer, tabs fixed at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1113);--ink:light-dark(#14171a,#eef0f2);--mute:light-dark(#59616a,#9aa3ab);--line:light-dark(#e2e5e8,#2a2f35);--panel:light-dark(#f3f5f6,#191c20);--red:light-dark(#cf0a1f,#e3263a);--ok:light-dark(#18874a,#3ccf7c);--warn:light-dark(#b86e00,#ffb020);--bad:light-dark(#cf0a1f,#ff5566)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;margin:0;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:720px;margin:0 auto}
+header{background:#a8d8f8;color:#0b2a44;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 18px);padding-bottom:18px}
+header .wrap{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}header .wrap>div{flex:1}
+h1{font:700 34px/1.05 'Barlow Condensed',sans-serif;letter-spacing:-.01em;margin:0}
+.sub{opacity:.85;font-size:14px}
+.odo{background:#0d0d0f;color:#fff;border:0;border-radius:10px;padding:8px 14px;font:700 30px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;cursor:pointer;white-space:nowrap}
+.odo small{font-size:15px;opacity:.7;margin-left:4px;letter-spacing:0}
+main{padding-block:20px}
+h2{font:700 26px/1.1 'Barlow Condensed',sans-serif;margin:24px 0 10px}
+h2:first-child{margin-top:0}
+.fig{position:relative;height:175px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+.row:last-child{border-bottom:0}
+.row b{font-weight:600}
+.row .meta{color:var(--mute);font-size:14px}
+.bar{grid-column:1/-1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px}
+.st{font:600 15px 'Barlow Condensed',sans-serif;white-space:nowrap;text-align:right}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.ok-bg{background:var(--ok)}.warn-bg{background:var(--warn)}.bad-bg{background:var(--bad)}
+button{font:600 15px Barlow,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:9px 14px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.sm{min-height:36px;padding:6px 12px;font-size:14px}
+input,textarea{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--mute);border-radius:10px;padding:10px 12px;width:100%}
+.specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px}
+.spec{background:var(--panel);border-radius:12px;padding:10px 12px}
+.spec span{display:block;color:var(--mute);font-size:13px}
+.spec b{font:700 22px/1.15 'Barlow Condensed',sans-serif}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav .wrap{display:grid;grid-template-columns:repeat(4,1fr)}
+nav button{border:0;border-radius:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;color:var(--mute);min-height:64px}
+nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2}
+nav button[aria-current=true]{color:var(--red)}
+.chat{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.msg{padding:10px 14px;border-radius:14px;max-width:92%;white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:var(--red);color:#fff}
+.msg.ai{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.ask{display:flex;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chips button{min-height:36px;font-weight:500;font-size:14px;border-radius:18px}
+.dash{background:#0d0d0f;color:#fff;border-radius:18px;padding:16px;position:relative;overflow:hidden}
+.dash .live{height:120px;border-radius:12px;background:#17191d;background-image:linear-gradient(#22252a 1px,transparent 1px),linear-gradient(90deg,#22252a 1px,transparent 1px);background-size:20px 20px;margin-bottom:14px;display:grid;place-items:center;color:#8a929b;font-size:14px;text-align:center;padding:0 12px}
+.dash .live>svg{width:100%;height:100%}
+.rec{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.rec div{border-left:1px solid #2a2e34}.rec div:first-child{border-left:0}
+.rec b{display:block;font:700 40px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em}
+.rec span{color:#8a929b;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.recrow{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:16px}
+.recbtn{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:var(--red);color:#fff;padding:0;display:grid;place-items:center;font:700 16px 'Barlow Condensed',sans-serif;letter-spacing:.06em;box-shadow:0 0 0 4px #0d0d0f,0 0 0 6px #2a2e34}
+.recbtn:hover{border-color:#fff}
+.recbtn i{display:none;width:24px;height:24px;border-radius:4px;background:#fff}
+.dash.on .recbtn i{display:block}.dash.on .recbtn span{display:none}
+.dash .dot{display:none;position:absolute;top:14px;right:16px;font:600 13px Barlow,sans-serif;color:#ff5566;align-items:center;gap:6px}
+.dash .dot:before{content:"";width:9px;height:9px;border-radius:50%;background:#ff3344;animation:pulse 1.2s infinite}
+.dash.on .dot{display:flex}
+@keyframes pulse{50%{opacity:.25}}
+.dash .note{color:#9aa3ab;text-align:center;margin:12px 0 0}
+.ghost{background:none;border:1px solid #3a3f46;color:#fff}
+.tot{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 4px}
+.tot div{background:var(--panel);border-radius:12px;padding:10px 12px}
+.tot span{display:block;color:var(--mute);font-size:13px}
+.tot b{font:700 24px/1.1 'Barlow Condensed',sans-serif}
+#routeList{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.months{display:grid;gap:6px;margin:10px 0 4px}
+.mo{display:grid;grid-template-columns:4.2em 1fr 4.6em;gap:8px;align-items:center;font-size:14px}
+.mo i{display:block;height:12px;border-radius:6px;background:var(--red);min-width:2px}
+.mo b{font:600 14px Barlow,sans-serif;text-align:right}
+.chart{background:var(--panel);border-radius:12px;padding:8px 10px;margin-top:10px}
+.chart span{font-size:13px;color:var(--mute)}
+.chart svg{width:100%;height:110px;display:block}
+.big{position:fixed;inset:0;z-index:20;background:#000;color:#fff;display:none;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px calc(env(safe-area-inset-bottom,0px) + 16px)}
+.big.show{display:flex}
+.big .spd{text-align:center;font:700 min(34vw,180px)/.9 'Barlow Condensed',sans-serif;margin-top:8px}
+.big .u{text-align:center;color:#8a929b;font-size:15px;letter-spacing:.1em;text-transform:uppercase}
+.big .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 12px;text-align:center}
+.big .row2 b{display:block;font:700 min(14vw,64px)/1 'Barlow Condensed',sans-serif}
+.big .row2 span{color:#8a929b;font-size:13px;text-transform:uppercase;letter-spacing:.08em}
+.big .bmap{flex:1;min-height:90px;border-radius:14px;background:#17191d;background-image:linear-gradient(#22252a 1px,transparent 1px),linear-gradient(90deg,#22252a 1px,transparent 1px);background-size:24px 24px}
+.big .bmap>svg{width:100%;height:100%}
+.big .bb{display:flex;gap:10px;margin-top:14px}
+.big .bb button{flex:1;min-height:64px;font-size:18px}
+.big .top{display:flex;justify-content:space-between;align-items:center;color:#ff5566;font-weight:600;font-size:14px}
+.big .top em{font-style:normal;color:#8a929b;font-weight:400}
+.rhead{background:#0d0d0f;color:#fff;margin:-18px -18px 0;padding:18px 18px 14px;border-radius:16px 16px 0 0}
+.rhead>span{color:#8a929b;font-size:15px}.rhead h3{font:700 30px/1.1 'Barlow Condensed',sans-serif;margin:2px 0 12px;color:#fff}
+.rh3{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}.rh3 div+div{border-left:1px solid #3a3f46}
+.rh3 b{display:block;font:700 26px/1.1 'Barlow Condensed',sans-serif}.rh3 span{color:#8a929b;font-size:13px}
+.rmap{height:300px;margin:0 -18px 12px;background:var(--panel)}.rmap>svg{width:100%;height:100%;display:block}
+.route{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;text-align:left;padding:0;display:block;width:100%;font-weight:400}
+.route .map{aspect-ratio:16/9;background-color:light-dark(#e8edf0,#14171b);background-image:linear-gradient(light-dark(#dbe2e7,#1e2227) 1px,transparent 1px),linear-gradient(90deg,light-dark(#dbe2e7,#1e2227) 1px,transparent 1px);background-size:16px 16px}
+.route .map>svg{width:100%;height:100%;display:block}
+.route .inf{padding:10px 12px}
+.route .inf>b{font:700 20px/1.15 'Barlow Condensed',sans-serif;display:block}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pills span{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:2px 10px;font-size:13px;color:var(--mute)}
+.route .pills span b{display:inline;font:600 14px Barlow,sans-serif;color:var(--ink)}
+.note{color:var(--mute);font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);width:min(420px,92vw);padding:18px}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog h3{font:700 24px 'Barlow Condensed',sans-serif;margin:0 0 10px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+.hero{position:relative;background:#eef0f2;border-radius:14px;overflow:hidden;margin-bottom:14px;aspect-ratio:16/10;display:grid;place-items:center}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:10px}
+.hero.own img{object-fit:cover;padding:0}
+.hero button{position:absolute;right:10px;bottom:10px;background:rgb(255 255 255/.9);color:#14171a}
+.top2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:10px;margin-bottom:14px}.top2 .hero{aspect-ratio:auto;margin:0;min-height:150px}.top2 .card{display:flex;align-items:center;padding:8px}.top2 .fig{width:100%}
+@media(max-width:480px){.top2 .fig{height:118px}.hero button{right:6px;bottom:6px;font-size:12px;min-height:30px;padding:4px 8px}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;margin-bottom:12px;background:var(--panel)}
+.seg button{border:0;min-height:36px;padding:6px 14px;font-size:14px;background:none;border-radius:9px}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 2px rgb(0 0 0/.15)}
+.grp{margin-bottom:12px}.grp h3{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font:700 20px/1.2 'Barlow Condensed',sans-serif;margin:0 0 6px}.grp h3 span{font:500 14px Barlow,sans-serif;color:var(--mute)}
+.banner{background:var(--panel);border-left:4px solid var(--warn);padding:10px 12px;border-radius:8px;font-size:14px;margin-bottom:14px}
+@media (prefers-reduced-motion:no-preference){.needle{transition:transform .8s cubic-bezier(.3,1.4,.5,1)}}
+mark{background:#ffe58a;color:#14171a;border-radius:3px;padding:0 2px}
+.hit{padding:12px 0;border-bottom:1px solid var(--line)}.hit:last-child{border-bottom:0}.hit .pg{font:700 15px "Barlow Condensed",sans-serif;color:var(--mute)}.hit p{margin:4px 0 0;font-size:15px}
+.ed{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--panel)}
+.ed .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ed label{margin:6px 0 2px;font-size:13px}
+.ed input,.ed select{padding:8px 10px;font-size:15px}
+.ed .del{float:right;min-height:30px;padding:2px 10px;font-size:13px}
+dialog.wide{width:min(560px,94vw);max-height:88vh}
+.leaflet-container{font:12px Barlow,sans-serif;background:var(--panel)}
+.aip{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;resize:vertical}
+.step{font:700 18px 'Barlow Condensed',sans-serif;margin:14px 0 4px}
+.mansrc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 14px}
+</style>
+</head><body>
+
+<header class="gut"><div class="wrap">
+  <div><h1 id="appName" title="Toca para cambiar el nombre" style="cursor:pointer">Mi moto <span style="font-size:18px;opacity:.45">✎</span></h1><div class="sub" id="hdrSub">Mantenimiento, manual y rutas</div></div>
+  <button class="odo" id="odoBtn" aria-label="Cambiar kilómetros"><span id="odoTxt">0</span><small>km</small></button>
+</div></header>
+
+<main class="gut"><div class="wrap">
+  <section id="v-home">
+    <div id="hello" class="banner" hidden></div>
+    <div class="top2">
+    <div class="hero" id="hero"><img id="motoImg" src="moto.webp" alt="Tu moto"><button class="sm" type="button" id="fotoBtn">Poner mi foto</button><input type="file" id="fotoFile" accept="image/*" hidden></div>
+    <div class="card"><div class="fig" id="gauge"></div></div>
+    </div>
+
+    <h2>Lo próximo</h2>
+    <div class="card" id="nextList"></div>
+    <h2>Datos rápidos</h2>
+    <div class="specs" id="specs"></div>
+  </section>
+
+  <section id="v-mant" hidden>
+    <h2>Plan de mantenimiento</h2>
+    <p class="note">Pulsa «Hecho» cuando lo hagas y se guarda con los km actuales. Los intervalos los puedes cambiar abajo, en «Mi moto».</p>
+    <div class="seg" id="planMode" role="group" aria-label="Ver el plan"><button type="button" data-m="lista" aria-pressed="true">Lista</button><button type="button" data-m="km" aria-pressed="false">Por km</button><button type="button" data-m="fecha" aria-pressed="false">Por fecha</button></div>
+    <div id="allList"></div>
+    <h2>Mi moto</h2>
+    <p class="note">Viene con los datos de la Zontes 368G. Si tu moto es otra, pide a una IA (ChatGPT, Gemini, Claude…) que lea tu manual y lo rellene, o cámbialo a mano.</p>
+    <div class="btns"><button type="button" class="pri" id="aiFill">Rellenar con una IA</button><button type="button" id="edSpecs">Editar datos rápidos</button><button type="button" id="edPlan">Editar plan de mantenimiento</button></div>
+    <h2>Historial</h2>
+    <div class="card" id="logList"></div>
+    <h2>Copia de seguridad</h2>
+    <p class="note">Descarga tus datos (km, historial, rutas y foto) en un archivo, o carga una copia guardada antes.</p>
+    <div class="btns"><button type="button" id="bkOut">Guardar copia</button><button type="button" id="bkIn">Cargar copia</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
+    <p class="note" id="bkNote"></p>
+  </section>
+
+  <section id="v-man" hidden>
+    <h2>Buscar en el manual</h2>
+    <p class="note">Escribe palabras clave y te enseño dónde lo dice el manual, con su página.</p>
+    <div class="mansrc"><span class="note" id="manName">Manual: Zontes 368G (v5.2)</span><button type="button" class="sm" id="manBtn">Cargar el PDF de mi manual</button><button type="button" class="sm" id="manReset" hidden>Volver al de la 368G</button><input type="file" id="manFile" accept="application/pdf,.pdf" hidden></div>
+    <form class="ask" id="askForm"><input id="q" type="search" placeholder="aceite, batería, fusibles…" autocomplete="off"><button class="pri" id="askBtn">Buscar</button></form>
+    <div class="chips" id="chips"></div>
+    <div class="card" id="hits" hidden></div>
+  </section>
+
+  <section id="v-rutas" hidden>
+    <div class="dash" id="dash">
+      <div class="dot">Grabando</div>
+      <div class="live" id="live">Pulsa REC para empezar.<br>Deja la pantalla encendida mientras grabas.</div>
+      <div class="rec"><div><b id="rKm">0,0</b><span>km</span></div><div><b id="rTime">0:00</b><span>tiempo</span></div><div><b id="rSpd">0</b><span>km/h media</span></div></div>
+      <div class="recrow"><button class="recbtn" id="recBtn" aria-label="Empezar a grabar"><span>REC</span><i></i></button><button type="button" class="ghost sm" id="bigBtn" hidden>Pantalla grande</button></div>
+      <p class="note" id="recNote">Graba con el GPS del móvil o importa un GPX de otra app.</p><p style="text-align:center;margin:8px 0 0"><button type="button" class="ghost sm" id="simBtn">Simular viaje Motril → Granada</button></p>
+    </div>
+    <div class="tot" id="tot"></div><div class="months" id="months"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:20px 0 10px"><h2 style="margin:0">Mis rutas</h2><button class="sm" type="button" id="gpxBtn">Importar GPX</button><input type="file" id="gpxFile" accept=".gpx,application/gpx+xml" hidden></div>
+    <div id="routeList"></div>
+  </section>
+</div></main>
+
+<nav><div class="wrap" id="tabs">
+  <button data-v="home" aria-current="true"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></svg>Inicio</button>
+  <button data-v="mant"><svg viewBox="0 0 24 24"><path d="M14 6a4 4 0 0 0-5 5l-6 6 3 3 6-6a4 4 0 0 0 5-5l-3 3-2-1-1-2z"/></svg>Mantenimiento</button>
+  <button data-v="man"><svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/></svg>Manual</button>
+  <button data-v="rutas"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></svg>Rutas</button>
+</div></nav>
+
+<div class="big" id="big"><div class="top"><span>● Grabando</span><em id="bGps"></em></div><div class="spd" id="bSpd">0</div><div class="u">km/h</div>
+<div class="row2"><div><b id="bKm">0,0</b><span>km</span></div><div><b id="bTime">0:00</b><span>tiempo</span></div></div><div class="bmap" id="bMap"></div>
+<div class="bb"><button type="button" class="ghost" id="bSmall">Reducir</button><button type="button" class="pri" id="bStop">Parar y guardar</button></div></div>
+<dialog id="dlg"><div id="dlgForm"></div></dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('es-ES');
+const today=()=>new Date().toISOString().slice(0,10);
+const fdate=d=>d?new Date(d+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'}):'';
+const addM=(d,m)=>{const x=new Date(d+'T12:00');x.setMonth(x.getMonth()+m);return x};
+
+// Intervalos sacados de la tabla de mantenimiento periódico (pág. 54) y notas 1-8
+const DEF_T=[
+ {id:'rev',n:'Revisión oficial',km:6000,m:15,first:1000,fm:3,w:'Taller',d:'1.ª a los 1.000 km o 3 meses, 2.ª a los 6.000 km, luego cada 6.000 km o 15 meses. Saltarse una revisión anula la garantía.'},
+ {id:'oil',n:'Aceite motor',km:6000,m:15,first:1000,fm:3,w:'Taller',d:'1,55 l (1,75 l si se cambia el cartucho). 10W-40 sintético, API SN o superior (p. ej. Motul 7100).'},
+ {id:'ofil',n:'Cartucho filtro de aceite',km:12000,first:1000,w:'Taller',d:'Se cambia a los 1.000, 12.000 y 24.000 km.'},
+ {id:'gear',n:'Aceite de transmisión (reductora)',km:6000,first:1000,w:'Taller',d:'Los engranajes de la rueda trasera, con aceite propio aparte del del motor. 200 cc en los cambios, SAE 80W-90.'},
+ {id:'lvl',n:'Nivel de aceite con la varilla',km:1000,w:'Tú',d:'En llano, ralentí 3-5 min, apagar y esperar 3-5 min. Entre mín. y máx.'},
+ {id:'air',n:'Filtro de aire del motor',km:12000,w:'Taller'},
+ {id:'cvt',n:'Filtro de aire del variador',km:12000,w:'Taller'},
+ {id:'pul',n:'Engrase rodamientos de poleas',km:10000,w:'Taller',d:'Nota 6: grasa para presiones extremas.'},
+ {id:'steer',n:'Engrase rodamientos de dirección',km:15000,w:'Taller'},
+ {id:'belt',n:'Correa de transmisión',km:18000,m:24,w:'Taller'},
+ {id:'fork',n:'Horquilla: retenes y aceite',km:20000,w:'Taller',d:'Nota 4.'},
+ {id:'valve',n:'Juego de válvulas',km:20000,w:'Taller',d:'Motor frío: admisión 0,08-0,12 mm, escape 0,18-0,22 mm.'},
+ {id:'plug',n:'Bujía',km:24000,w:'Taller',d:'LMAR8A-9.'},
+ {id:'brake',n:'Líquido de frenos',m:24,w:'Taller'},
+ {id:'cool',n:'Refrigerante',km:30000,m:36,w:'Taller',d:'540 cc en total, 240 cc en el vaso de expansión.'},
+];
+const DEF_SPECS=[['Refrigerante','540 cc','Anticongelante de etilenglicol para radiadores de aluminio'],['Aceite motor','1,55 l','10W-40 sintético, API SN (p. ej. Motul 7100). 1,75 l si se cambia el filtro'],['Aceite transmisión','200 cc','SAE 80W-90'],['Depósito','17,5 l'],['Bujía','LMAR8A-9'],['Batería','12V 6Ah'],['Neumático delantero','110/70-17'],['Neumático trasero','150/70-14']];
+
+let S={odo:0,since:today(),done:{},log:[],setup:false};
+let routes=[];
+let T=DEF_T,SPECS=DEF_SPECS;
+function applyCfg(){T=Array.isArray(S.tasks)&&S.tasks.length?S.tasks:DEF_T;SPECS=Array.isArray(S.specs)?S.specs:DEF_SPECS}
+
+function due(t){
+  const last=S.done[t.id];const lk=last?last.km:0;const ld=last?last.date:S.since;
+  let nk=null,nd=null;
+  if(t.km){nk=(!last&&t.first)?t.first:(last&&t.first&&lk<t.km*.5?t.km:lk+t.km)}
+  const mm=(!last&&t.fm)?t.fm:t.m;
+  if(mm)nd=addM(ld,mm);
+  const fk=nk!=null?(S.odo-lk)/Math.max(1,nk-lk):0;
+  const ft=nd?(Date.now()-new Date(ld+'T12:00'))/Math.max(1,nd-new Date(ld+'T12:00')):0;
+  const f=Math.max(fk,ft);
+  const cls=f>=1?'bad':f>=.85?'warn':'ok';
+  let txt=[];
+  if(nk!=null)txt.push(nk-S.odo<=0?`pasada ${fmt(S.odo-nk)} km`:`faltan ${fmt(nk-S.odo)} km`);
+  if(nd)txt.push(nd<Date.now()?'fecha pasada':'antes del '+nd.toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'2-digit'}));
+  return {t,f,cls,nk,nd,left:nk!=null?nk-S.odo:null,txt};
+}
+
+function rowHtml(x,full){
+  const st=x.cls==='bad'?'Toca ya':x.cls==='warn'?'Pronto':'Al día';
+  return `<div class="row"><div><b>${esc(x.t.n)}</b><div class="meta">${esc(x.txt.join(' · '))}${full&&x.t.d?'<br>'+esc(x.t.d):''}</div></div>
+  <div style="display:flex;gap:8px;align-items:center"><span class="st ${x.cls}">${st}</span><button class="sm" data-done="${x.t.id}">Hecho</button></div>
+  <div class="bar"><i class="${x.cls}-bg" style="width:${Math.min(100,Math.max(3,x.f*100))}%"></i></div></div>`;
+}
+
+function drawGauge(){
+  const box=$('#gauge');const W=box.clientWidth,H=box.clientHeight;if(!W)return;
+  const x=due(T[0]);const nw=W<260;const r=Math.min(W/2-(nw?10:24),H-(nw?44:60)),cx=W/2,cy=r+(nw?14:26);
+  const pt=(f,rr)=>[cx-Math.cos(f*Math.PI)*rr,cy-Math.sin(f*Math.PI)*rr];
+  const arc=(f0,f1,rr)=>{const[p,q]=pt(f0,rr),[u,v]=pt(f1,rr);return `M${p} ${q}A${rr} ${rr} 0 0 1 ${u} ${v}`};
+  let ticks='';for(let i=0;i<=20;i++){const f=i/20,[a,b]=pt(f,r-14),[c,d]=pt(f,r-(i%5?24:32));ticks+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="var(--mute)" stroke-width="${i%5?1.5:3}"/>`}
+  const f=Math.min(1,Math.max(0,x.f));const ang=-90+f*180;
+  const big=x.left==null?'—':x.left<=0?'¡Toca!':fmt(x.left);
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}"><path d="${arc(0,.6,r)}" stroke="#1f9d48" stroke-width="14" fill="none"/><path d="${arc(.6,.85,r)}" stroke="#f5c400" stroke-width="14" fill="none"/><path d="${arc(.85,1,r)}" stroke="#e0201f" stroke-width="14" fill="none"/>${ticks}
+  <g class="needle" style="transform-origin:${cx}px ${cy}px;transform:rotate(${ang}deg)"><path d="M${cx-5} ${cy}L${cx} ${cy-r+30}L${cx+5} ${cy}z" fill="var(--red)"/></g><circle cx="${cx}" cy="${cy}" r="10" fill="var(--ink)"/>
+  <text x="${cx}" y="${cy-r*.42}" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="${Math.min(56,r*.42)}" fill="var(--ink)">${esc(big)}</text>
+  <text x="${cx}" y="${cy-r*.42+(nw?16:24)}" text-anchor="middle" font-size="${nw?11:15}" fill="var(--mute)">${x.left>0?(nw?'km a la revisión':'km para la revisión'):'revisión oficial'}</text>
+  <text x="${cx}" y="${H-6}" text-anchor="middle" font-size="${nw?12:15}" fill="var(--ink)">${nw?'':'Próxima '}a los ${x.nk!=null?fmt(x.nk):'—'} km${x.nd?' o el '+esc(x.nd.toLocaleDateString('es-ES',{day:'numeric',month:'short'})):''}</text></svg>`;
+}
+
+let planMode='lista';try{planMode=localStorage.getItem('z368-plan')||'lista'}catch(e){}
+function planHtml(all){
+  if(planMode==='lista')return `<div class="card">${all.map(x=>rowHtml(x,true)).join('')}</div>`;
+  const g=new Map();
+  for(const x of all){let k,label,sub;
+    if(planMode==='km'){if(x.nk==null){k=Infinity;label='Sin límite de km';sub='solo por tiempo'}else{k=x.nk;label='A los '+fmt(x.nk)+' km';sub=x.left<=0?'ya pasado':'faltan '+fmt(x.left)+' km'}}
+    else{if(!x.nd){k=Infinity;label='Sin fecha límite';sub='solo por km'}else{const d=x.nd;k=d.getFullYear()*12+d.getMonth();label=d.toLocaleDateString('es-ES',{month:'long',year:'numeric'});label=label[0].toUpperCase()+label.slice(1);sub=d<Date.now()?'ya pasado':'fecha límite'}}
+    if(!g.has(k))g.set(k,{label,sub,items:[]});g.get(k).items.push(x)}
+  return [...g.entries()].sort((a,b)=>a[0]-b[0]).map(([k,v])=>`<div class="grp"><h3>${esc(v.label)}<span>${esc(v.sub)} · ${v.items.length} ${v.items.length>1?'tareas':'tarea'}</span></h3><div class="card">${v.items.map(x=>rowHtml(x,true)).join('')}</div></div>`).join('');
+}
+$('#planMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;planMode=b.dataset.m;try{localStorage.setItem('z368-plan',planMode)}catch(err){}
+  for(const x of $('#planMode').children)x.setAttribute('aria-pressed',x===b);render()};
+function render(){
+  for(const x of $('#planMode').children)x.setAttribute('aria-pressed',x.dataset.m===planMode);
+  $('#odoTxt').textContent=fmt(S.odo).padStart(5,'0');$('#appName').firstChild.textContent=(S.nombre||'Mi moto')+' ';{const L_=(S.nombre||'Mi moto').length;$('#appName').style.fontSize=L_>20?'22px':L_>14?'27px':''}
+  const all=T.map(due).sort((a,b)=>b.f-a.f);
+  const h=$('#hello');h.hidden=S.setup;h.innerHTML='Pulsa el cuentakilómetros negro de arriba para poner los km de tu moto y la fecha de compra. Si no tienes una Zontes 368G, cambia los datos y el plan en Mantenimiento → Mi moto.';
+  $('#nextList').innerHTML=all.slice(0,4).map(x=>rowHtml(x,false)).join('');
+  $('#allList').innerHTML=planHtml(all);
+  $('#logList').innerHTML=S.log.length?S.log.slice().reverse().map(l=>`<div class="row"><div><b>${esc((T.find(t=>t.id===l.task)||{}).n||l.task)}</b><div class="meta">${esc(fdate(l.date))} · ${fmt(l.km)} km</div></div><span class="btns"><button class="sm" data-edit="${esc(l.id)}">Editar</button><button class="sm" data-undo="${esc(l.id)}">Quitar</button></span></div>`).join(''):'<p class="note">Aún no has apuntado nada. Cuando hagas una revisión o un cambio, pulsa «Hecho» arriba.</p>';
+  $('#specs').innerHTML=SPECS.length?SPECS.map(([a,b,c])=>`<div class="spec"><span>${esc(a)}</span><b>${esc(b)}</b>${c?`<span>${esc(c)}</span>`:''}</div>`).join(''):'<p class="note">Sin datos. Añádelos en Mantenimiento → Mi moto.</p>';
+  drawGauge();renderRoutes();
+}
+const gro=new ResizeObserver(drawGauge);gro.observe($('#gauge'));
+
+// ---------- persistencia (solo en este dispositivo) ----------
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const hh=()=>new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+function save(){applyCfg();const ok=LS.set('z368-state',S);$('#hdrSub').textContent=ok?'Guardado ✓ '+hh():'No se ha podido guardar en este dispositivo';return Promise.resolve()}
+window.addEventListener('error',e=>{$('#hdrSub').textContent='Error: '+(e.message||'desconocido')});
+async function saveRoute(r){routes.unshift(r);if(!LS.set('z368-routes',routes))$('#hdrSub').textContent='Sin espacio para guardar rutas'}
+async function delRoute(id){routes=routes.filter(r=>r.id!==id);LS.set('z368-routes',routes)}
+function boot(){const l=LS.get('z368-state');if(l)S=Object.assign(S,l);applyCfg();routes=LS.get('z368-routes')||[];render()}
+
+// ---------- diálogos ----------
+const dlg=$('#dlg'),dF=$('#dlgForm');
+function ask(html,onOk){dF.innerHTML=html+'<div class="btns" style="margin-top:16px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button><button type="button" class="pri" id="dOk">Guardar</button></div>';
+  const fd={get:n=>{const el=dF.querySelector(`[name="${n}"]`);if(!el)return null;if(el.type==='checkbox')return el.checked?'on':null;return el.value}};
+  $('#dNo').onclick=()=>dlg.close();
+  $('#dOk').onclick=()=>{dlg.close();try{onOk(fd)}catch(err){$('#hdrSub').textContent='Error: '+(err?.message||err)}};
+  dF.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('#dOk').click()}};
+  dlg.showModal();}
+$('#odoBtn').onclick=()=>ask(`<h3>Tu moto</h3><label for="fOdo">Kilómetros actuales</label><input id="fOdo" name="odo" type="number" inputmode="numeric" min="0" value="${S.odo}" required><label for="fSince">Fecha de compra</label><input id="fSince" name="since" type="date" value="${esc(S.since)}">${S.setup?'':`<label for="fRev">Km de la última revisión en el taller (si ya hiciste alguna)</label><input id="fRev" name="rev" type="number" inputmode="numeric" min="0" placeholder="Por ejemplo 1000"><label for="fRevD">Fecha de esa revisión</label><input id="fRevD" name="revd" type="date">`}`,fd=>{S.odo=Math.max(0,+fd.get('odo')||0);S.since=fd.get('since')||S.since;
+  const rk=+fd.get('rev');if(!S.setup&&rk>0){const date=fd.get('revd')||today();for(const id of ['rev','oil','gear','lvl'])S.done[id]={km:rk,date};S.log.push({id:'l'+Date.now(),task:'rev',km:rk,date});if(rk<=1500)S.done.ofil={km:rk,date}}
+  S.setup=true;render();save()});
+
+function specRow(x){return `<div class="ed sp"><button type="button" class="sm del">Quitar</button><label>Dato</label><input class="a" value="${esc(x[0]||'')}" placeholder="Aceite motor"><div class="g2"><div><label>Valor</label><input class="b" value="${esc(x[1]||'')}" placeholder="1,2 l"></div><div><label>Nota (opcional)</label><input class="c" value="${esc(x[2]||'')}" placeholder="10W-40"></div></div></div>`}
+function taskRow(t){return `<div class="ed tk" data-id="${esc(t.id||'')}"><button type="button" class="sm del">Quitar</button><label>Tarea</label><input class="n" value="${esc(t.n||'')}" placeholder="Cambio de aceite"><div class="g2"><div><label>Cada (km)</label><input class="km" type="number" inputmode="numeric" value="${t.km||''}"></div><div><label>Cada (meses)</label><input class="m" type="number" inputmode="numeric" value="${t.m||''}"></div><div><label>La primera a los (km)</label><input class="first" type="number" inputmode="numeric" value="${t.first||''}"></div><div><label>La primera a los (meses)</label><input class="fm" type="number" inputmode="numeric" value="${t.fm||''}"></div></div><div class="g2"><div><label>Quién</label><select class="w"><option${t.w==='Taller'?' selected':''}>Taller</option><option${t.w==='Tú'?' selected':''}>Tú</option></select></div><div><label>Nota</label><input class="d" value="${esc(t.d||'')}"></div></div></div>`}
+function editList(title,intro,rows,rowFn,blank,onSave,reset){dlg.classList.add('wide');
+  dF.innerHTML=`<h3>${title}</h3><p class="note">${intro}</p><div id="edL">${rows.map(rowFn).join('')}</div><div class="btns"><button type="button" class="sm" id="edAdd">+ Añadir</button>${reset?'<button type="button" class="sm" id="edReset">Volver a los de la Zontes 368G</button>':''}</div><div class="btns" style="margin-top:16px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button><button type="button" class="pri" id="dOk">Guardar</button></div>`;
+  const L_=$('#edL');L_.onclick=e=>{const b=e.target.closest('.del');if(b)b.parentElement.remove()};
+  $('#edAdd').onclick=()=>{L_.insertAdjacentHTML('beforeend',rowFn(blank));L_.lastElementChild.querySelector('input').focus()};
+  if(reset)$('#edReset').onclick=()=>{L_.innerHTML=reset.map(rowFn).join('')};
+  const close=()=>{dlg.close();dlg.classList.remove('wide')};$('#dNo').onclick=close;$('#dOk').onclick=()=>{onSave(L_);close();applyCfg();render();save()};dF.onkeydown=null;dlg.showModal();dlg.scrollTop=0}
+$('#edSpecs').onclick=()=>editList('Datos rápidos','Los que salen en Inicio. Cópialos de tu manual.',SPECS,specRow,['','',''],L_=>{S.specs=[...L_.querySelectorAll('.sp')].map(r=>['a','b','c'].map(k=>r.querySelector('.'+k).value.trim().slice(0,120))).filter(x=>x[0]||x[1])},DEF_SPECS);
+$('#edPlan').onclick=()=>editList('Plan de mantenimiento','Pon cada cuántos km o meses toca cada cosa, según la tabla de tu manual. Deja vacío lo que no aplique.',T,taskRow,{w:'Taller'},L_=>{const num=v=>{const n=Math.round(+v);return n>0?n:undefined};
+  const out=[...L_.querySelectorAll('.tk')].map((r,i)=>{const g=k=>r.querySelector('.'+k).value.trim();const t={id:r.dataset.id||('t'+Date.now().toString(36)+i),n:g('n').slice(0,80),km:num(g('km')),m:num(g('m')),first:num(g('first')),fm:num(g('fm')),w:g('w'),d:g('d').slice(0,200)};for(const k in t)if(t[k]===undefined||t[k]==='')delete t[k];return t}).filter(t=>t.n&&(t.km||t.m));
+  S.tasks=out.length?out:null},DEF_T);
+const AI_PROMPT=`Te adjunto el manual de usuario de mi moto. Léelo (sobre todo las especificaciones técnicas y la tabla de mantenimiento periódico) y devuélveme SOLO un bloque de código JSON, sin explicaciones, con este formato exacto:
+
+{"modelo":"Marca Modelo","datos":[["Aceite motor","1,5 l","viscosidad y tipo"],["Refrigerante","1,2 l","tipo"],["Aceite transmisión","200 cc","tipo"],["Depósito","13 l",""],["Bujía","referencia",""],["Batería","12V 6Ah",""],["Neumático delantero","110/70-17","presión si aparece"],["Neumático trasero","150/70-14","presión si aparece"]],"plan":[{"n":"Cambio de aceite motor","km":6000,"m":12,"first":1000,"fm":3,"w":"Taller","d":"nota breve"}]}
+
+Reglas:
+- "datos": las cifras útiles del manual (capacidades, bujía, batería, neumáticos…). Cambia o quita filas según tu moto. No inventes nada que no esté en el manual.
+- "plan": una entrada por cada tarea de la tabla de mantenimiento que toque cambiar, sustituir, engrasar o revisar cada cierto tiempo.
+- "km" = cada cuántos km; "m" = cada cuántos meses. Números enteros sin puntos. Quita el campo si no aplica.
+- "first" y "fm" = km y meses de la primera vez, solo si es distinta de las siguientes.
+- "w" = "Taller" o "Tú" (lo que puede hacer el dueño, como mirar niveles).
+- Todo en español.`;
+$('#aiFill').onclick=()=>{dlg.classList.add('wide');
+  dF.innerHTML=`<h3>Rellenar con una IA</h3><p class="note">Sirve cualquier IA que acepte archivos: ChatGPT, Gemini, Claude, Copilot…</p>
+  <div class="step">1. Copia este texto</div><textarea class="aip" id="aiP" readonly></textarea><div class="btns"><button type="button" class="sm" id="aiCopy">Copiar texto</button></div>
+  <div class="step">2. Pégalo en la IA y adjunta el PDF de tu manual</div><p class="note" style="margin:0">Espera a que te conteste con un bloque de texto que empieza por <b>{</b>.</p>
+  <div class="step">3. Copia su respuesta y pégala aquí</div><textarea class="aip" id="aiR" placeholder='{"modelo": …}'></textarea><p class="note" id="aiN"></p>
+  <div class="btns" style="margin-top:12px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button><button type="button" class="pri" id="dOk">Aplicar</button></div>`;
+  $('#aiP').value=AI_PROMPT;$('#aiP').scrollTop=0;const close=()=>{dlg.close();dlg.classList.remove('wide')};
+  $('#aiCopy').onclick=async()=>{try{await navigator.clipboard.writeText(AI_PROMPT);$('#aiCopy').textContent='Copiado ✓'}catch(e){$('#aiP').select();document.execCommand('copy');$('#aiCopy').textContent='Copiado ✓'}};
+  $('#dNo').onclick=close;
+  $('#dOk').onclick=()=>{const r=parseAI($('#aiR').value);if(typeof r==='string'){$('#aiN').textContent=r;return}
+    if(r.datos.length)S.specs=r.datos;if(r.plan.length)S.tasks=r.plan;if(r.modelo&&!S.nombre)S.nombre=('Mi '+r.modelo).slice(0,30);
+    close();applyCfg();render();save();$('#hdrSub').textContent=`Listo: ${r.datos.length} datos y ${r.plan.length} tareas${r.modelo?' de '+r.modelo:''}. Revísalos.`};
+  dF.onkeydown=null;dlg.showModal();dlg.scrollTop=0};
+function parseAI(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<a)return 'No encuentro el bloque de datos. Copia la respuesta entera de la IA.';
+  let j;try{j=JSON.parse(txt.slice(a,b+1).replace(/[“”]/g,'"'))}catch(e){return 'La respuesta no tiene el formato correcto. Pide a la IA que te dé solo el bloque JSON.'}
+  const str=(v,n)=>String(v??'').trim().slice(0,n),num=v=>{const n=Math.round(+String(v??'').replace(/[.\s]/g,'').replace(',','.'));return n>0?n:undefined};
+  const datos=(Array.isArray(j.datos)?j.datos:[]).map(x=>Array.isArray(x)?[str(x[0],60),str(x[1],60),str(x[2],120)]:[str(x.dato||x.nombre,60),str(x.valor,60),str(x.nota,120)]).filter(x=>x[0]&&x[1]).slice(0,30);
+  const plan=(Array.isArray(j.plan)?j.plan:[]).map((t,i)=>{const o={id:'ai'+i,n:str(t.n||t.tarea||t.nombre,80),km:num(t.km),m:num(t.m||t.meses),first:num(t.first),fm:num(t.fm),w:/t[uú]/i.test(t.w)?'Tú':'Taller',d:str(t.d||t.nota,200)};for(const k in o)if(o[k]===undefined||o[k]==='')delete o[k];return o}).filter(t=>t.n&&(t.km||t.m)).slice(0,40);
+  if(!datos.length&&!plan.length)return 'La respuesta no trae datos ni tareas. Prueba otra vez con la IA.';
+  return{modelo:str(j.modelo,40),datos,plan}}
+$('#appName').onclick=()=>ask(`<h3>Nombre de tu moto</h3><label for="fNm">Aparece arriba en la app</label><input id="fNm" name="nm" maxlength="30" value="${esc(S.nombre||'Mi moto')}">`,fd=>{S.nombre=String(fd.get('nm')||'').trim().slice(0,30)||'';render();save()});
+document.addEventListener('click',e=>{
+  const d=e.target.closest('[data-done]');
+  if(d){const t=T.find(x=>x.id===d.dataset.done);
+    ask(`<h3>${esc(t.n)}</h3><label for="fK">Hecho a los km</label><input id="fK" name="km" type="number" inputmode="numeric" value="${S.odo}"><label for="fD">Fecha</label><input id="fD" name="date" type="date" value="${today()}">`,fd=>{
+      const km=+fd.get('km')||0,date=fd.get('date')||today();S.done[t.id]={km,date};
+      if(t.id==='rev'||t.id==='oil'){/* una revisión incluye aceite */}
+      S.log.push({id:'l'+Date.now(),task:t.id,km,date});if(km>S.odo)S.odo=km;render();save()});return}
+  const ed=e.target.closest('[data-edit]');
+  if(ed){const l=S.log.find(x=>x.id===ed.dataset.edit);if(!l)return;const t=T.find(x=>x.id===l.task)||{n:l.task};
+    ask(`<h3>Editar: ${esc(t.n)}</h3><label for="eK">Km</label><input id="eK" name="km" type="number" inputmode="numeric" min="0" value="${l.km}"><label for="eD">Fecha</label><input id="eD" name="date" type="date" value="${esc(l.date)}">`,fd=>{
+      l.km=Math.max(0,+fd.get('km')||0);l.date=fd.get('date')||l.date;
+      const last=S.log.filter(x=>x.task===l.task).sort((a,b)=>a.km-b.km||a.date.localeCompare(b.date)).pop();S.done[l.task]={km:last.km,date:last.date};
+      render();save()});return}
+  const u=e.target.closest('[data-undo]');
+  if(u){const i=S.log.findIndex(l=>l.id===u.dataset.undo);if(i<0)return;const l=S.log.splice(i,1)[0];
+    const prev=S.log.filter(x=>x.task===l.task).pop();if(prev)S.done[l.task]={km:prev.km,date:prev.date};else delete S.done[l.task];render();save();return}
+  const tb=e.target.closest('#tabs button');
+  if(tb){for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-current',b===tb);
+    for(const v of ['home','mant','man','rutas'])$('#v-'+v).hidden=v!==tb.dataset.v;scrollTo(0,0);if(tb.dataset.v==='home')drawGauge()}
+});
+
+// ---------- asistente del manual ----------
+let PAGES=null,IDF={};
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const STOP=new Set('el la los las de del y o a en un una que con por para es se como cuando mi me lo le al su sus si no hay cada cual cuanto cuanta cuantos que donde puedo debo tengo hacer'.split(' '));
+const toks=s=>norm(s).match(/[a-z0-9]{3,}/g)?.filter(w=>!STOP.has(w))||[];
+async function loadManual(){if(PAGES)return PAGES;const own=await idb('get','manual');const raw=own?.pages||await (await fetch('manual.json')).json();PAGES=raw.map(p=>({...p,w:toks(p.t)}));IDF={};
+  const df={};for(const p of PAGES)for(const w of new Set(p.w))df[w]=(df[w]||0)+1;for(const w in df)IDF[w]=Math.log(PAGES.length/df[w]);return PAGES}
+function retrieve(q){const qs=toks(q);return PAGES.map(p=>{let s=0;for(const w of qs){const stem=w.slice(0,6);let c=0;for(const x of p.w)if(x.startsWith(stem))c++;if(c)s+=(1+Math.log(c))*(IDF[w]||IDF[Object.keys(IDF).find(k=>k.startsWith(stem))]||1)}return{p,s}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,5).map(x=>x.p)}
+function snippets(t,qs){const n=norm(t);const out=[];const used=[];
+  for(const w of qs){const st=w.slice(0,6);let i=n.indexOf(st);while(i>=0&&out.length<3){if(!used.some(u=>Math.abs(u-i)<160)){used.push(i);out.push(i)}i=n.indexOf(st,i+1)}}
+  return out.sort((a,b)=>a-b).map(i=>{const a=Math.max(0,i-90),b=Math.min(t.length,i+170);let seg=t.slice(a,b).replace(/\s+/g,' ');
+    let h=esc(seg);for(const w of qs){const st=w.slice(0,6);const re=new RegExp('('+st.split('').map(c=>'['+c+({a:'áà',e:'éè',i:'íì',o:'óò',u:'úüù',n:'ñ'}[c]||'')+']').join('')+'[\\wáéíóúüñ]*)','gi');h=h.replace(re,'<mark>$1</mark>')}
+    return (a>0?'… ':'')+h+(b<t.length?' …':'')})}
+const CH=['aceite','presión neumáticos','batería','fusibles','testigo','rodaje'];
+$('#chips').innerHTML=CH.map(c=>`<button type="button">${esc(c)}</button>`).join('');
+$('#chips').onclick=e=>{const b=e.target.closest('button');if(b){$('#q').value=b.textContent;$('#askForm').requestSubmit()}};
+$('#askForm').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();const box=$('#hits');if(!q){box.hidden=true;return}
+  box.hidden=false;box.textContent='Buscando…';
+  try{await loadManual();const qs=toks(q);const res=PAGES.map(p=>{let s=0;for(const w of qs){const stem=w.slice(0,6);let c=0;for(const x of p.w)if(x.startsWith(stem))c++;if(c)s+=(1+Math.log(c))*(IDF[w]||1)}return{p,s}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,8);
+    box.innerHTML=res.length?res.map(({p})=>`<div class="hit"><div class="pg">Página ${p.p}</div>${snippets(p.t,qs).map(x=>`<p>${x}</p>`).join('')}</div>`).join(''):'<p class="note">No encuentro eso en el manual. Prueba con otra palabra.</p>';
+  }catch(err){box.textContent='No he podido abrir el manual.'}};
+// manual propio en PDF (se lee en el móvil con pdf.js y se guarda en este dispositivo)
+function idb(op,key,val){return new Promise(res=>{try{const rq=indexedDB.open('mimoto',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('kv');
+  rq.onsuccess=()=>{try{const tx=rq.result.transaction('kv',op==='get'?'readonly':'readwrite');const st=tx.objectStore('kv');const r=op==='get'?st.get(key):op==='del'?st.delete(key):st.put(val,key);r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}};rq.onerror=()=>res(null)}catch(e){res(null)}})}
+async function manInfo(){const own=await idb('get','manual');$('#manName').textContent=own?'Manual: '+own.name+' ('+own.pages.length+' págs.)':'Manual: Zontes 368G (v5.2)';$('#manReset').hidden=!own}
+manInfo();
+function loadScript(src){return new Promise((ok,ko)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=ko;document.head.appendChild(e)})}
+$('#manBtn').onclick=()=>$('#manFile').click();
+$('#manFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const box=$('#hits');box.hidden=false;box.textContent='Leyendo el PDF…';
+  try{const B='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';if(!window.pdfjsLib)await loadScript(B+'pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=B+'pdf.worker.min.js';
+    const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;const pages=[];
+    for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const tc=await pg.getTextContent();pages.push({p:i,t:tc.items.map(x=>x.str).join(' ').replace(/\s+/g,' ').trim()});if(i%10===0)box.textContent=`Leyendo el PDF… página ${i} de ${pdf.numPages}`}
+    const chars=pages.reduce((n,p)=>n+p.t.length,0);if(chars<200){box.textContent='Ese PDF no tiene texto que se pueda buscar (parece escaneado).';return}
+    await idb('put','manual',{name:f.name.replace(/\.pdf$/i,'').slice(0,60),pages});PAGES=null;await manInfo();box.textContent='Manual cargado. Ya puedes buscar en él. Las páginas son las del PDF.'}
+  catch(err){box.textContent='No he podido leer ese PDF. Comprueba que tienes internet la primera vez.'}};
+$('#manReset').onclick=async()=>{await idb('del','manual');PAGES=null;await manInfo();$('#hits').hidden=true};
+
+// ---------- rutas ----------
+const hav=(a,b)=>{const R=6371,toR=Math.PI/180,dLa=(b[0]-a[0])*toR,dLo=(b[1]-a[1])*toR;const h=Math.sin(dLa/2)**2+Math.cos(a[0]*toR)*Math.cos(b[0]*toR)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const tfmt=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`:`${m}:${String(ss).padStart(2,'0')}`};
+const kmf=k=>k.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1});
+let rec=null,watch=null,tick=null;
+// mapas de fondo (teselas CARTO/OSM pegadas en una imagen): z = zoom, tx/ty = primera tesela, cols/rows
+const MAPS=[{src:'map12.jpg?v=1',z:12,tx:2002,ty:1588,cols:14,rows:12},{src:'map9.jpg?v=1',z:9,tx:245,ty:196,cols:10,rows:6}];
+const merc=(lat,lon,z)=>{const n=256*2**z;return[(lon+180)/360*n,(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n]};
+function mapSvg(pts,w,h,pad){if(!MAPS_OK)return null;
+  for(const m of MAPS){const P=pts.map(p=>merc(p[0],p[1],m.z));const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);
+    const ix0=m.tx*256,iy0=m.ty*256,iw=m.cols*256,ih=m.rows*256;
+    let bx0=Math.min(...xs),bx1=Math.max(...xs),by0=Math.min(...ys),by1=Math.max(...ys);
+    const s=Math.min((w-2*pad)/Math.max(1,bx1-bx0),(h-2*pad)/Math.max(1,by1-by0),1.25);let vw=w/s,vh=h/s;
+    if(vw>iw||vh>ih)continue;let vx=(bx0+bx1)/2-vw/2,vy=(by0+by1)/2-vh/2;
+    if(bx0<ix0||bx1>ix0+iw||by0<iy0||by1>iy0+ih)continue;
+    vx=Math.min(Math.max(vx,ix0),ix0+iw-vw);vy=Math.min(Math.max(vy,iy0),iy0+ih-vh);
+    const sw=(w>200?4:2.5)/s,pl=P.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+    return `<svg viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" preserveAspectRatio="xMidYMid slice"><image href="${m.src}" x="${ix0}" y="${iy0}" width="${iw}" height="${ih}"/><polyline points="${pl}" fill="none" stroke="#fff" stroke-width="${sw*2.2}" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/><polyline points="${pl}" fill="none" stroke="#2f7fe0" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${P[0][0]}" cy="${P[0][1]}" r="${sw*1.6}" fill="#18874a" stroke="#fff" stroke-width="${sw*.5}"/><circle cx="${P.at(-1)[0]}" cy="${P.at(-1)[1]}" r="${sw*1.6}" fill="#14171a" stroke="#fff" stroke-width="${sw*.5}"/>${w>=300?`<text x="${vx+vw-4/s}" y="${vy+vh-4/s}" text-anchor="end" font-size="${9/s}" fill="#555" font-family="Barlow,sans-serif">© OpenStreetMap</text>`:''}</svg>`}
+  return null}
+let MAPS_OK=false;
+function routeSvg(pts,w,h,pad){if(!pts||pts.length<2)return `<svg viewBox="0 0 ${w} ${h}"></svg>`;
+  const mp=mapSvg(pts,w,h,pad);if(mp)return mp;
+  const la=pts.map(p=>p[0]),lo=pts.map(p=>p[1]);const k=Math.cos((Math.min(...la)+Math.max(...la))/2*Math.PI/180);
+  const x0=Math.min(...lo)*k,x1=Math.max(...lo)*k,y0=Math.min(...la),y1=Math.max(...la);const sc=Math.min((w-2*pad)/Math.max(1e-9,x1-x0),(h-2*pad)/Math.max(1e-9,y1-y0));
+  const ox=(w-(x1-x0)*sc)/2,oy=(h-(y1-y0)*sc)/2;const P=pts.map(p=>[(p[1]*k-x0)*sc+ox,h-((p[0]-y0)*sc+oy)]);
+  const kmW=(x1-x0)*111.32,steps=[.1,.2,.5,1,2,5,10,20,50,100];let sb=steps.find(v=>v*sc/111.32>=w*.18)||100;const sbw=sb*sc/111.32;
+  const scale=w>=300?`<g font-size="11" font-family="Barlow,sans-serif" fill="var(--mute)"><path d="M${w-pad-sbw} ${h-8}h${sbw}" stroke="var(--mute)" stroke-width="2"/><text x="${w-pad}" y="${h-12}" text-anchor="end">${sb<1?sb*1000+' m':sb+' km'}</text></g><text x="${w-pad}" y="${pad+6}" text-anchor="end" font-size="12" font-weight="700" fill="var(--mute)">N ↑</text>`:'';
+  return `<svg viewBox="0 0 ${w} ${h}">${scale}<polyline points="${P.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}" fill="none" stroke="var(--red)" stroke-width="${w>200?4:2.5}" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${P[0][0]}" cy="${P[0][1]}" r="${w>200?6:3.5}" fill="var(--ok)"/><circle cx="${P.at(-1)[0]}" cy="${P.at(-1)[1]}" r="${w>200?6:3.5}" fill="var(--ink)" stroke="#fff" stroke-width="1.5"/></svg>`}
+function rStats(r){const P=r.pts||[];const n=P.length;const cd=[0];for(let i=1;i<n;i++)cd.push(cd[i-1]+hav(P[i-1],P[i]));
+  const timed=n>1&&P[n-1][2]>0;let vmax=0,stops=0,stopT=0;const sp=[];
+  if(timed){for(let i=1;i<n;i++){const dt=P[i][2]-P[i-1][2],dd=cd[i]-cd[i-1];if(dt>=45&&dd/(dt/3600)<8){stops++;stopT+=dt}}
+    let j=0;for(let i=1;i<n;i++){while(j<i-1&&P[i][2]-P[j+1][2]>=10)j++;const dt=P[i][2]-P[j][2];if(dt<=0||dt>120){sp.push([cd[i],null]);continue}const v=(cd[i]-cd[j])/(dt/3600);if(v<220){sp.push([cd[i],v]);if(v>vmax)vmax=v}}}
+  const alt=P.filter(p=>p[3]!=null).length>n*.5?P.map((p,i)=>[cd[i],p[3]]).filter(a=>a[1]!=null):null;
+  let up=0;if(alt)for(let i=1;i<alt.length;i++){const d=alt[i][1]-alt[i-1][1];if(d>0)up+=d}
+  const mov=Math.max(0,(r.dur||0)-stopT);return{timed,vmax,stops,stopT,mov,vmov:mov>60?r.km/(mov/3600):null,sp,alt,up,cd}}
+function lineChart(data,w,h,color,unit){const d=data.filter(a=>a[1]!=null);if(d.length<2)return'';const X=d.at(-1)[0]||1;let lo=Math.min(...d.map(a=>a[1])),hi=Math.max(...d.map(a=>a[1]));if(hi-lo<1){hi+=1;lo-=1}
+  const pl=34,pb=16,x=v=>pl+v/X*(w-pl-4),y=v=>4+(1-(v-lo)/(hi-lo))*(h-pb-8);const pts=d.map(a=>x(a[0]).toFixed(1)+','+y(a[1]).toFixed(1)).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><g font-size="10" font-family="Barlow,sans-serif" fill="var(--mute)"><text x="${pl-4}" y="${y(hi)+4}" text-anchor="end">${Math.round(hi)}</text><text x="${pl-4}" y="${y(lo)}" text-anchor="end">${Math.round(lo)}</text><text x="${pl}" y="${h-2}">0</text><text x="${w-4}" y="${h-2}" text-anchor="end">${kmf(X)} km</text></g><path d="M${pl} ${y(hi)}H${w-4}M${pl} ${y(lo)}H${w-4}" stroke="var(--line)"/><polygon points="${x(d[0][0])},${y(lo)} ${pts} ${x(X)},${y(lo)}" fill="${color}" opacity=".15"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`}
+function mapLink(r){let P=r.pts;if(P.length>400){const s=Math.ceil(P.length/400);P=P.filter((_,i)=>i%s===0||i===P.length-1)}
+  const gj={type:'FeatureCollection',features:[{type:'Feature',properties:{name:r.name,stroke:'#cf0a1f','stroke-width':4},geometry:{type:'LineString',coordinates:P.map(p=>[p[1],p[0]])}}]};
+  return 'https://geojson.io/#data=data:application/json,'+encodeURIComponent(JSON.stringify(gj))}
+function renderRoutes(){
+  const now=new Date(),mon=routes.filter(r=>{const d=new Date(r.start);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
+  const sum=a=>a.reduce((t,r)=>t+(r.km||0),0),longest=routes.reduce((m,r)=>Math.max(m,r.km||0),0);
+  $('#tot').innerHTML=`<div><span>Este mes</span><b>${kmf(sum(mon))} km</b></div><div><span>Total</span><b>${kmf(sum(routes))} km</b></div><div><span>Más larga</span><b>${kmf(longest)} km</b></div>`;
+  const ms=[];for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);ms.push({d,km:sum(routes.filter(r=>{const x=new Date(r.start);return x.getMonth()===d.getMonth()&&x.getFullYear()===d.getFullYear()}))})}
+  const mx=Math.max(1,...ms.map(m=>m.km));$('#months').innerHTML=routes.length?ms.map(m=>`<div class="mo"><span class="note">${m.d.toLocaleDateString('es-ES',{month:'short',year:'2-digit'})}</span><span><i style="width:${(m.km/mx*100).toFixed(1)}%"></i></span><b>${kmf(m.km)} km</b></div>`).join(''):'';
+  $('#routeList').innerHTML=routes.length?routes.map(r=>{const avg=r.dur>0?Math.round(r.km/(r.dur/3600)):null;return `<button type="button" class="route" data-route="${esc(r.id)}"><div class="map">${routeSvg(r.pts,320,180,16)}</div><div class="inf"><b>${esc(r.name)}</b><span class="note">${esc(new Date(r.start).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}))}</span><div class="pills"><span><b>${kmf(r.km)}</b> km</span><span><b>${tfmt(r.dur)}</b></span>${avg?`<span><b>${avg}</b> km/h</span>`:''}${(()=>{const st=rStats(r);return st.vmax?`<span>máx <b>${Math.round(st.vmax)}</b></span>`:''})()}</div></div></button>`}).join(''):'<p class="note">Todavía no hay rutas. Graba una o importa un GPX.</p>';
+}
+function liveDraw(){if(!rec)return;$('#live').innerHTML=rec.pts.length>1?routeSvg(rec.pts,320,120,12):'Esperando señal GPS…';if(window.L)bigMapUpd();else $('#bMap').innerHTML=rec.pts.length>1?routeSvg(rec.pts,320,200,16):''}
+// --- simulación Motril → Granada (A-7 / A-44), trazado aproximado ---
+let simTimer=null;
+const SIM_WP=[[36.74521,-3.51803,46,32],[36.74411,-3.51803,47,32],[36.74301,-3.51803,47,33],[36.74191,-3.51803,47,33],[36.74081,-3.51803,47,33],[36.73971,-3.51803,48,34],[36.73861,-3.51803,48,34],[36.73751,-3.51803,48,35],[36.73641,-3.51803,48,35],[36.73531,-3.51803,49,35],[36.73421,-3.51837,49,35],[36.73338,-3.51837,49,36],[36.73256,-3.51768,49,36],[36.73228,-3.51631,49,36],[36.73201,-3.51494,49,36],[36.73201,-3.51357,49,36],[36.73118,-3.51219,49,36],[36.73063,-3.51082,49,36],[36.7298,-3.50945,49,36],[36.7298,-3.50807,49,36],[36.72898,-3.5067,49,36],[36.72788,-3.5067,49,36],[36.72788,-3.50533,49,36],[36.7287,-3.50395,49,36],[36.7298,-3.50258,49,36],[36.7309,-3.50121,49,36],[36.73201,-3.49983,49,36],[36.73283,-3.49846,49,36],[36.73338,-3.49709,49,36],[36.73393,-3.49571,49,36],[36.73503,-3.49434,49,36],[36.73558,-3.49331,49,36],[36.73668,-3.49194,49,36],[36.73723,-3.49056,49,36],[36.73806,-3.48919,49,36],[36.73888,-3.48782,49,36],[36.73971,-3.48679,49,36],[36.74081,-3.48679,49,36],[36.74191,-3.48713,49,36],[36.74301,-3.48747,49,36],[36.74411,-3.48747,49,37],[36.74521,-3.48747,49,37],[36.74631,-3.48747,49,37],[36.74741,-3.48747,49,37],[36.74851,-3.48747,49,37],[36.74961,-3.48713,49,37],[36.75071,-3.48644,49,37],[36.75181,-3.4861,50,37],[36.75291,-3.48541,50,37],[36.75401,-3.48507,50,37],[36.75511,-3.48507,50,37],[36.75622,-3.48473,50,37],[36.75732,-3.48473,50,37],[36.75842,-3.48438,50,37],[36.75952,-3.48473,50,37],[36.76062,-3.48541,50,37],[36.76172,-3.48541,50,37],[36.76282,-3.48541,50,37],[36.76392,-3.48541,50,37],[36.76502,-3.48541,50,37],[36.76612,-3.48541,50,37],[36.76722,-3.48541,50,37],[36.76832,-3.48541,50,37],[36.76942,-3.4861,50,37],[36.77052,-3.48747,50,37],[36.77162,-3.48885,54,42],[36.77244,-3.49022,57,46],[36.77299,-3.49159,66,53],[36.77382,-3.49297,74,61],[36.77437,-3.49434,82,68],[36.77519,-3.49571,91,76],[36.77602,-3.49709,99,83],[36.77684,-3.49846,107,91],[36.77767,-3.49983,116,98],[36.77877,-3.50121,120,102],[36.77987,-3.50258,125,105],[36.78097,-3.50361,125,105],[36.78207,-3.50464,125,105],[36.78289,-3.50601,125,105],[36.78372,-3.5067,126,105],[36.78482,-3.50773,129,105],[36.78564,-3.5091,131,105],[36.78674,-3.50945,134,104],[36.78784,-3.5091,137,104],[36.78894,-3.50807,140,104],[36.79004,-3.50773,143,104],[36.79087,-3.5067,146,103],[36.79197,-3.5067,149,103],[36.79307,-3.5067,152,103],[36.79417,-3.50704,152,103],[36.79526,-3.50773,153,103],[36.79636,-3.50842,153,102],[36.79746,-3.50842,153,102],[36.79856,-3.5091,153,102],[36.79966,-3.50876,156,102],[36.80076,-3.50876,158,102],[36.80186,-3.50876,160,101],[36.80296,-3.50876,162,101],[36.80406,-3.50979,165,101],[36.80516,-3.51048,167,101],[36.80626,-3.51151,169,100],[36.80736,-3.51185,171,100],[36.80846,-3.51322,173,100],[36.80956,-3.5146,174,100],[36.81066,-3.51562,174,100],[36.81176,-3.51597,175,100],[36.81286,-3.51665,176,100],[36.81396,-3.517,177,100],[36.81506,-3.51734,178,100],[36.81616,-3.51803,180,100],[36.81726,-3.51803,181,100],[36.81836,-3.51803,183,100],[36.81945,-3.51803,185,99],[36.82055,-3.51734,186,99],[36.82165,-3.51597,188,99],[36.82248,-3.5146,190,99],[36.82303,-3.51322,191,98],[36.82358,-3.51185,192,98],[36.82385,-3.51048,193,98],[36.82413,-3.5091,194,98],[36.82468,-3.50773,195,97],[36.82578,-3.50636,197,97],[36.82687,-3.50533,200,97],[36.82797,-3.50498,202,96],[36.82907,-3.50498,205,96],[36.83017,-3.50498,207,96],[36.83127,-3.50498,209,96],[36.83237,-3.50498,212,95],[36.83347,-3.50498,214,95],[36.83457,-3.50498,217,95],[36.83567,-3.50498,217,95],[36.83677,-3.50498,218,95],[36.83787,-3.5043,221,95],[36.83897,-3.50292,223,95],[36.84006,-3.50155,226,94],[36.84116,-3.50052,229,94],[36.84226,-3.49983,231,94],[36.84336,-3.49915,234,94],[36.84446,-3.49846,237,93],[36.84556,-3.49743,239,93],[36.84666,-3.4964,242,93],[36.84776,-3.49503,243,92],[36.84886,-3.49365,243,92],[36.84996,-3.49365,244,92],[36.85105,-3.49297,244,92],[36.85215,-3.49194,245,92],[36.85325,-3.49159,245,92],[36.85435,-3.49091,248,92],[36.85545,-3.48988,251,92],[36.85655,-3.4885,255,91],[36.85765,-3.48713,258,91],[36.85875,-3.48644,261,91],[36.85985,-3.4861,265,91],[36.86094,-3.48541,268,90],[36.86204,-3.48507,271,90],[36.86314,-3.4837,275,90],[36.86424,-3.48301,275,90],[36.86534,-3.48301,276,90],[36.86644,-3.48232,276,90],[36.86754,-3.48164,276,90],[36.86863,-3.48129,276,90],[36.86973,-3.48129,277,90],[36.87083,-3.48095,277,90],[36.87193,-3.48061,277,90],[36.87303,-3.48061,277,90],[36.87413,-3.48061,278,90],[36.87523,-3.48061,278,90],[36.87633,-3.48095,282,90],[36.87742,-3.48129,287,90],[36.87852,-3.48164,292,91],[36.87962,-3.48232,296,91],[36.88072,-3.4837,301,91],[36.88154,-3.48507,306,91],[36.88209,-3.48644,310,92],[36.88292,-3.48782,315,92],[36.88401,-3.48919,320,92],[36.88511,-3.49056,320,92],[36.88621,-3.49194,320,93],[36.88731,-3.49331,320,93],[36.88841,-3.49434,326,93],[36.88951,-3.49571,331,93],[36.8906,-3.49709,336,94],[36.89115,-3.49846,342,94],[36.89115,-3.49983,347,94],[36.8917,-3.50121,353,94],[36.89198,-3.50258,358,95],[36.89225,-3.50395,363,95],[36.8928,-3.50533,369,95],[36.8939,-3.5067,369,95],[36.89445,-3.50773,370,95],[36.89555,-3.50807,376,95],[36.89665,-3.50876,383,95],[36.89774,-3.50979,389,94],[36.89829,-3.51116,396,94],[36.89912,-3.51254,402,94],[36.89939,-3.51391,408,94],[36.89967,-3.51528,415,93],[36.89967,-3.51665,421,93],[36.89967,-3.51803,427,93],[36.89967,-3.5194,427,93],[36.89967,-3.52077,434,92],[36.89967,-3.52215,441,92],[36.89994,-3.52352,447,92],[36.90076,-3.52489,454,91],[36.90186,-3.52592,461,91],[36.90296,-3.52661,468,91],[36.90406,-3.52661,481,91],[36.90516,-3.52661,494,91],[36.90625,-3.52661,508,91],[36.90735,-3.52695,515,91],[36.90845,-3.5273,522,91],[36.90955,-3.52764,529,92],[36.91065,-3.52764,536,92],[36.91174,-3.52833,544,92],[36.91284,-3.5297,551,93],[36.91394,-3.53107,552,93],[36.91504,-3.53245,552,93],[36.91614,-3.53313,559,93],[36.91723,-3.53313,566,94],[36.91833,-3.53313,572,94],[36.91943,-3.53313,579,95],[36.92053,-3.53313,586,95],[36.92163,-3.53245,593,96],[36.92272,-3.53245,599,96],[36.92382,-3.53245,606,97],[36.92492,-3.53313,613,97],[36.92602,-3.53348,614,97],[36.92712,-3.53416,615,98],[36.92821,-3.53451,616,98],[36.92931,-3.53451,623,98],[36.93041,-3.53519,629,99],[36.93151,-3.53588,636,99],[36.93233,-3.53725,642,100],[36.93315,-3.53863,648,100],[36.9337,-3.54,654,101],[36.93398,-3.54137,660,101],[36.93425,-3.54275,666,102],[36.93425,-3.54412,672,102],[36.9348,-3.54549,673,102],[36.9359,-3.54687,674,102],[36.937,-3.5479,675,103],[36.93809,-3.54858,676,103],[36.93919,-3.54893,677,103],[36.94029,-3.54893,678,103],[36.94139,-3.54893,679,103],[36.94248,-3.54824,684,103],[36.94358,-3.54755,689,104],[36.94468,-3.54687,693,104],[36.94578,-3.54618,698,105],[36.94687,-3.54549,702,105],[36.94797,-3.54515,707,106],[36.94907,-3.54481,712,106],[36.95017,-3.54481,716,107],[36.95126,-3.54481,721,107],[36.95236,-3.54549,722,107],[36.95346,-3.54652,722,108],[36.95456,-3.54618,723,108],[36.95565,-3.54652,723,108],[36.95675,-3.54652,728,108],[36.95785,-3.54652,732,108],[36.95895,-3.54652,736,109],[36.96004,-3.54652,741,109],[36.96114,-3.54755,745,109],[36.96169,-3.54893,749,109],[36.96251,-3.5503,753,110],[36.96306,-3.55167,758,110],[36.96361,-3.55305,762,110],[36.96471,-3.55442,763,110],[36.9658,-3.55579,763,110],[36.9669,-3.55682,763,110],[36.968,-3.55751,764,110],[36.9691,-3.5582,767,110],[36.97019,-3.5582,769,110],[36.97129,-3.5582,772,110],[36.97239,-3.55888,775,110],[36.97348,-3.55957,777,110],[36.97458,-3.56026,780,110],[36.97568,-3.56129,782,110],[36.9765,-3.56266,785,110],[36.97732,-3.56403,787,110],[36.97842,-3.56541,788,110],[36.97924,-3.56609,788,110],[36.97924,-3.56747,788,110],[36.97952,-3.56884,789,110],[36.97979,-3.57021,789,110],[36.98034,-3.57159,790,110],[36.98062,-3.57296,790,110],[36.98089,-3.57433,791,110],[36.98116,-3.57571,792,110],[36.98171,-3.57708,793,110],[36.98199,-3.57845,794,110],[36.98253,-3.57983,794,110],[36.98281,-3.5812,795,110],[36.98363,-3.58257,796,110],[36.98418,-3.58395,796,110],[36.98473,-3.58532,797,110],[36.985,-3.58669,797,110],[36.98528,-3.58807,797,110],[36.98583,-3.58944,797,110],[36.98637,-3.59081,798,110],[36.98692,-3.59219,798,110],[36.9872,-3.59356,798,110],[36.98802,-3.59493,798,110],[36.98802,-3.59631,798,110],[36.98802,-3.59768,798,110],[36.98802,-3.59905,798,110],[36.98802,-3.60043,798,110],[36.98802,-3.6018,798,110],[36.98857,-3.60317,798,110],[36.98857,-3.60455,797,110],[36.98829,-3.60592,797,109],[36.98884,-3.60695,796,109],[36.98884,-3.60832,795,109],[36.98884,-3.6097,795,109],[36.98939,-3.61107,794,108],[36.98967,-3.61244,794,108],[36.99021,-3.61382,793,108],[36.99076,-3.61519,793,108],[36.99104,-3.61656,793,108],[36.99104,-3.61794,793,108],[36.99104,-3.61931,793,108],[36.99104,-3.62068,793,108],[36.99104,-3.62206,793,108],[36.99131,-3.62343,793,108],[36.99158,-3.6248,793,108],[36.99268,-3.62617,792,107],[36.99378,-3.62755,792,107],[36.99488,-3.62823,791,107],[36.99597,-3.62892,789,106],[36.99707,-3.62926,787,106],[36.99817,-3.62961,786,105],[36.99926,-3.63029,784,105],[37.00036,-3.63098,783,104],[37.00146,-3.63167,781,104],[37.00255,-3.63304,779,103],[37.00365,-3.63441,778,103],[37.00475,-3.63579,778,102],[37.00584,-3.63716,779,102],[37.00694,-3.63853,780,101],[37.00804,-3.63922,781,100],[37.00913,-3.63956,782,100],[37.01023,-3.64025,782,99],[37.01133,-3.64025,783,98],[37.01242,-3.64025,784,98],[37.01352,-3.64025,785,97],[37.01462,-3.64025,785,97],[37.01571,-3.64025,789,97],[37.01681,-3.64025,792,97],[37.01791,-3.64025,795,96],[37.019,-3.64094,798,96],[37.0201,-3.64162,802,96],[37.02119,-3.64265,805,96],[37.02229,-3.64334,808,95],[37.02339,-3.64403,812,95],[37.02448,-3.64471,815,95],[37.02558,-3.64506,815,95],[37.02668,-3.64506,815,95],[37.02777,-3.6454,815,95],[37.02887,-3.6454,815,95],[37.02997,-3.6454,818,95],[37.03106,-3.6454,821,95],[37.03216,-3.6454,823,94],[37.03325,-3.6454,826,94],[37.03435,-3.64574,829,94],[37.03545,-3.64574,832,94],[37.03654,-3.64609,834,93],[37.03764,-3.64643,837,93],[37.03874,-3.64677,840,93],[37.03983,-3.64712,840,93],[37.04093,-3.6478,840,93],[37.04202,-3.64849,842,93],[37.04312,-3.64918,843,93],[37.04422,-3.65021,845,93],[37.04531,-3.65158,847,93],[37.04641,-3.65261,848,94],[37.0475,-3.65227,850,94],[37.04833,-3.65295,852,94],[37.04942,-3.65364,853,95],[37.05052,-3.65433,855,95],[37.05162,-3.65467,855,95],[37.05271,-3.65501,855,95],[37.05381,-3.65536,852,96],[37.0549,-3.65536,850,97],[37.056,-3.65536,847,98],[37.0571,-3.65536,845,99],[37.05819,-3.65604,842,101],[37.05929,-3.65501,839,102],[37.06038,-3.65501,836,103],[37.06148,-3.65501,834,104],[37.06257,-3.65467,831,105],[37.06367,-3.65433,830,105],[37.06477,-3.65433,830,105],[37.06586,-3.65364,829,105],[37.06696,-3.65227,828,105],[37.06805,-3.65158,828,105],[37.06915,-3.65089,823,106],[37.07025,-3.65089,818,106],[37.07134,-3.65055,813,107],[37.07244,-3.64986,808,108],[37.07353,-3.64952,803,108],[37.07463,-3.64918,798,109],[37.07572,-3.64918,793,109],[37.07682,-3.64883,788,110],[37.07791,-3.64883,783,110],[37.07901,-3.64849,782,110],[37.08011,-3.64849,781,110],[37.0812,-3.64849,780,110],[37.0823,-3.64849,779,110],[37.08339,-3.64849,775,110],[37.08449,-3.64883,772,110],[37.08558,-3.64883,769,109],[37.08668,-3.64883,765,109],[37.08777,-3.64849,762,109],[37.08887,-3.64849,759,109],[37.08997,-3.64849,756,108],[37.09106,-3.64815,753,108],[37.09216,-3.64815,749,108],[37.09325,-3.64815,748,108],[37.09435,-3.6478,747,107],[37.09544,-3.64746,745,107],[37.09654,-3.64677,743,107],[37.09763,-3.64609,741,106],[37.09873,-3.64506,739,106],[37.09982,-3.64368,737,105],[37.10092,-3.64265,735,105],[37.10202,-3.64128,733,104],[37.10311,-3.64025,731,104],[37.10393,-3.63888,730,103],[37.10503,-3.6375,727,102],[37.10612,-3.63647,724,101],[37.10722,-3.63579,722,100],[37.10831,-3.6351,720,99],[37.10941,-3.63373,718,98],[37.1105,-3.63235,715,97],[37.1116,-3.63098,712,95],[37.11269,-3.62961,708,94],[37.11379,-3.62823,705,92],[37.11461,-3.62686,703,90],[37.1157,-3.62549,701,89],[37.1168,-3.62411,700,88],[37.11762,-3.62274,698,87],[37.11872,-3.62206,697,86],[37.11981,-3.62068,695,85],[37.12091,-3.61931,694,83],[37.122,-3.61794,693,82],[37.1231,-3.61691,692,80],[37.12419,-3.61553,691,78],[37.12529,-3.6145,689,77],[37.12638,-3.61382,688,75],[37.12748,-3.61279,687,73],[37.12857,-3.6121,685,70],[37.12967,-3.61141,684,66],[37.13076,-3.61073,683,64],[37.13186,-3.61004,683,62],[37.13295,-3.6097,682,60],[37.13405,-3.6097,682,58],[37.13514,-3.60901,681,57],[37.13623,-3.60901,680,55],[37.13733,-3.60867,680,53],[37.13842,-3.60867,680,53],[37.13952,-3.60867,680,53],[37.14061,-3.60867,680,52],[37.14171,-3.60867,680,52],[37.1428,-3.60832,680,52],[37.14362,-3.60935,680,51],[37.14472,-3.6097,680,50],[37.14581,-3.6097,680,49],[37.14691,-3.61004,680,48],[37.148,-3.61107,681,47],[37.1491,-3.61141,681,46],[37.15019,-3.61141,681,45],[37.15129,-3.6121,681,44],[37.15238,-3.61244,681,43],[37.15348,-3.61279,681,43],[37.15457,-3.61313,681,42],[37.15567,-3.61279,681,42],[37.15676,-3.61244,681,42],[37.15785,-3.61313,682,42],[37.15895,-3.61244,682,41],[37.16004,-3.6121,682,41],[37.16114,-3.61176,682,40],[37.16223,-3.61141,683,40],[37.16333,-3.61107,683,39],[37.16442,-3.61073,683,39],[37.16551,-3.61038,684,38],[37.16661,-3.61004,684,38],[37.1677,-3.60935,684,37],[37.1688,-3.61004,685,36],[37.16989,-3.61038,685,35],[37.17099,-3.61073,686,34],[37.17208,-3.61107,686,34],[37.1729,-3.61038,686,33],[37.1729,-3.60901,687,33],[37.1729,-3.60764,687,32],[37.1729,-3.60626,688,31],[37.1729,-3.60489,688,30],[37.17372,-3.60352,688,29],[37.17482,-3.60214,688,29],[37.17591,-3.60077,688,29],[37.177,-3.5994,689,28],[37.17755,-3.59871,689,28]];const SIM_STOP=333;
+function simTrack(){const out=[];let t=0,seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;const N=SIM_WP.length;
+  for(let i=0;i<N;i++){const w=SIM_WP[i],v=Math.max(20,w[3]+(rnd()-.5)*12);const prev=out.at(-1);if(prev)t+=hav(prev,w)/v*3600;
+    if(i===SIM_STOP)t+=180; // parada en Padul
+    if(i>N-25&&i%6===0)t+=40+Math.round(rnd()*40); // semáforos en Granada
+    if(i<12&&i%5===0)t+=30; // semáforos en Motril
+    out.push([w[0],w[1],Math.round(t),Math.round(w[2]+(rnd()-.5)*4),v])}
+  return out}
+$('#simBtn').onclick=()=>{if(rec)return;const T=simTrack();let i=0;
+  rec={start:Date.now(),pts:[],km:0,sim:true,simT:0,acc:5};$('#dash').classList.add('on');$('#bigBtn').hidden=false;bigShow(true);$('#recBtn').setAttribute('aria-label','Parar y guardar');$('#recNote').textContent='Simulación en marcha (unas 40 veces más rápido de lo real).';
+  simTimer=setInterval(()=>{if(!rec||!rec.sim){clearInterval(simTimer);return}rec.simT+=10;
+    while(i<T.length&&T[i][2]<=rec.simT){const p=T[i++];const last=rec.pts.at(-1);if(last)rec.km+=hav(last,p);rec.pts.push(p.slice(0,4));rec.v=p[4]}
+    if(i>0&&rec.simT-T[i-1][2]>20)rec.v=0;
+    liveDraw();upd();if(i>=T.length){rec.simT=T.at(-1)[2];upd();setTimeout(()=>{bigShow(false);stopRec()},1500);clearInterval(simTimer)}},250)};
+// ---- mapa real con Leaflet + OpenStreetMap (necesita internet) ----
+const OSM='https://tile.openstreetmap.org/{z}/{x}/{y}.png',OSMA='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+function leafRoute(el,pts){if(!window.L||!el||!pts||pts.length<2)return;el.innerHTML='';try{const m=L.map(el,{zoomControl:true,attributionControl:true});m.attributionControl.setPrefix(false);L.tileLayer(OSM,{maxZoom:19,attribution:OSMA}).addTo(m);
+  const ll=pts.map(p=>[p[0],p[1]]);L.polyline(ll,{color:'#fff',weight:8,opacity:.9}).addTo(m);const pl=L.polyline(ll,{color:'#2f7fe0',weight:5}).addTo(m);
+  L.circleMarker(ll[0],{radius:7,color:'#fff',weight:2,fillColor:'#18874a',fillOpacity:1}).addTo(m);L.circleMarker(ll.at(-1),{radius:7,color:'#fff',weight:2,fillColor:'#14171a',fillOpacity:1}).addTo(m);
+  m.fitBounds(pl.getBounds(),{padding:[20,20]});setTimeout(()=>m.invalidateSize(),50)}catch(e){}}
+let bigMap=null,bigLine=null,bigDot=null;
+function bigMapUpd(){if(!window.L||!rec)return;const el=$('#bMap');try{
+  if(!bigMap){el.innerHTML='';bigMap=L.map(el,{zoomControl:false,attributionControl:true});bigMap.attributionControl.setPrefix(false);L.tileLayer(OSM,{maxZoom:19,attribution:OSMA}).addTo(bigMap);bigLine=L.polyline([],{color:'#2f7fe0',weight:6}).addTo(bigMap);bigDot=L.circleMarker([0,0],{radius:8,color:'#fff',weight:3,fillColor:'#2f7fe0',fillOpacity:1}).addTo(bigMap);bigMap.setView([40.4,-3.7],5)}
+  const ll=rec.pts.map(p=>[p[0],p[1]]);bigLine.setLatLngs(ll);if(ll.length){bigDot.setLatLng(ll.at(-1));bigMap.setView(ll.at(-1),Math.max(bigMap.getZoom(),15),{animate:false})}
+  setTimeout(()=>bigMap&&bigMap.invalidateSize(),30)}catch(e){}}
+function bigMapEnd(){if(bigMap){try{bigMap.remove()}catch(e){}bigMap=null;$('#bMap').innerHTML=''}}
+let wl=null;async function wake(on){try{if(on&&navigator.wakeLock)wl=await navigator.wakeLock.request('screen');else if(!on&&wl){await wl.release();wl=null}}catch(e){}}
+function bigShow(on){$('#big').classList.toggle('show',on);document.body.style.overflow=on?'hidden':'';if(on&&bigMap)setTimeout(()=>bigMap.invalidateSize(),50)}
+$('#bigBtn').onclick=()=>bigShow(true);$('#bSmall').onclick=()=>bigShow(false);$('#bStop').onclick=()=>{bigShow(false);stopRec()};
+document.addEventListener('visibilitychange',()=>{if(rec&&document.visibilityState==='visible')wake(true)});
+const recSec=()=>rec.sim?rec.simT:(Date.now()-rec.start)/1000;
+function upd(){if(!rec)return;const d=recSec();$('#rKm').textContent=kmf(rec.km);$('#rTime').textContent=tfmt(d);$('#rSpd').textContent=d>30?Math.round(rec.km/(d/3600)):0;$('#bKm').textContent=kmf(rec.km);$('#bTime').textContent=tfmt(d);const lt=rec.pts.at(-1);const fresh=lt&&(d-lt[2])<15;$('#bSpd').textContent=rec.v!=null&&fresh?Math.round(rec.v):0;$('#bGps').textContent=rec.acc!=null?'GPS ±'+Math.round(rec.acc)+' m':'Buscando GPS…'}
+$('#recBtn').onclick=()=>{
+  if(rec){stopRec();return}
+  if(!navigator.geolocation){$('#recNote').textContent='Este navegador no da acceso al GPS. Puedes importar un GPX.';return}
+  rec={start:Date.now(),pts:[],km:0};$('#dash').classList.add('on');$('#bigBtn').hidden=false;bigShow(true);wake(true);$('#recBtn').setAttribute('aria-label','Parar y guardar');liveDraw();$('#recNote').textContent='Esperando señal GPS…';
+  tick=setInterval(upd,1000);
+  watch=navigator.geolocation.watchPosition(p=>{
+    if(!rec)return;const c=p.coords;if(c.accuracy>50){$('#recNote').textContent=`Señal débil (±${Math.round(c.accuracy)} m)`;return}
+    const pt=[+c.latitude.toFixed(5),+c.longitude.toFixed(5),Math.round((p.timestamp-rec.start)/1000)];if(c.altitude!=null)pt.push(Math.round(c.altitude));rec.v=c.speed!=null&&c.speed>=0?c.speed*3.6:null;rec.acc=c.accuracy;const last=rec.pts.at(-1);
+    if(last){const d=hav(last,pt);if(d<.015){upd();return}if(rec.v==null&&pt[2]>last[2])rec.v=d/((pt[2]-last[2])/3600);rec.km+=d}
+    rec.pts.push(pt);liveDraw();$('#recNote').textContent=`Señal GPS ±${Math.round(c.accuracy)} m`;upd();
+  },err=>{$('#recNote').textContent=err.code===1?'No hay permiso de ubicación en esta vista. Puedes grabar con otra app (Strava, OsmAnd…) e importar el GPX aquí.':'No llega la señal GPS. Prueba al aire libre.';if(rec&&!rec.pts.length)cancelRec()},{enableHighAccuracy:true,maximumAge:2000,timeout:30000});
+};
+function cancelRec(){if(watch!=null)navigator.geolocation.clearWatch(watch);clearInterval(simTimer);clearInterval(tick);rec=null;watch=null;bigMapEnd();$('#dash').classList.remove('on');$('#bigBtn').hidden=true;bigShow(false);wake(false);$('#recBtn').setAttribute('aria-label','Empezar a grabar')}
+function stopRec(){const r=rec;cancelRec();if(!r||r.pts.length<2){$('#recNote').textContent='Ruta demasiado corta, no se ha guardado.';return}
+  finishRoute({id:'r'+r.start,start:r.start,dur:r.sim?r.simT:(Date.now()-r.start)/1000,km:r.km,pts:r.pts},r.sim)}
+function finishRoute(r,demo){
+  ask(`<h3>Guardar ruta</h3><p class="note">${kmf(r.km)} km · ${tfmt(r.dur)}</p><label for="fN">Nombre</label><input id="fN" name="name" value="${demo?'Simulación Motril → Granada':'Ruta del '+esc(new Date(r.start).toLocaleDateString('es-ES',{day:'numeric',month:'short'}))}"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="add" style="width:auto" ${demo?'':'checked'}> Sumar ${kmf(r.km)} km al cuentakilómetros</label>`,fd=>{
+    r.name=String(fd.get('name')||'Ruta').slice(0,80);
+    if(r.pts.length>4000){const s=Math.ceil(r.pts.length/4000);r.pts=r.pts.filter((_,i)=>i%s===0||i===r.pts.length-1)}
+    if(fd.get('add')){S.odo=Math.round(S.odo+r.km);save()}
+    saveRoute(r).then(render);$('#recNote').textContent='Ruta guardada.';$('#live').textContent='Pulsa REC para empezar.';['#rKm','#rTime','#rSpd'].forEach((s,i)=>$(s).textContent=['0,0','0:00','0'][i])});
+}
+$('#gpxBtn').onclick=()=>$('#gpxFile').click();
+$('#gpxFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';
+  try{const x=new DOMParser().parseFromString(await f.text(),'application/xml');const nodes=[...x.querySelectorAll('trkpt,rtept')];
+    if(nodes.length<2)throw 0;let t0=null,km=0;const pts=[];
+    for(const n of nodes){const tt=n.querySelector('time')?.textContent;const ms=tt?Date.parse(tt):NaN;if(t0==null&&!isNaN(ms))t0=ms;
+      const p=[+(+n.getAttribute('lat')).toFixed(5),+(+n.getAttribute('lon')).toFixed(5),isNaN(ms)||t0==null?0:Math.round((ms-t0)/1000)];const el=parseFloat(n.querySelector('ele')?.textContent);if(!isNaN(el))p.push(Math.round(el));if(pts.length)km+=hav(pts.at(-1),p);pts.push(p)}
+    const start=t0||Date.now();finishRoute({id:'r'+start+Math.floor(Math.random()*1e3),start,dur:pts.at(-1)[2]||0,km,pts});
+  }catch(err){$('#recNote').textContent='No he podido leer ese archivo GPX.'}};
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-route]');if(!el)return;const r=routes.find(x=>x.id===el.dataset.route);if(!r)return;
+  const st0=rStats(r);dF.innerHTML=`<div class="rhead"><span>${esc(new Date(r.start).toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'}))}</span><h3>${esc(r.name)}</h3><div class="rh3"><div><b>${Math.round(r.km)} km</b><span>Distancia</span></div><div><b>${tfmt(r.dur)}</b><span>Duración</span></div><div><b>${st0.alt?Math.round(st0.up)+' m':'—'}</b><span>Ascenso</span></div></div></div><div class="rmap" id="rmapL">${routeSvg(r.pts,380,300,22)}</div>
+  ${(()=>{const st=rStats(r);const sp=(l,v)=>`<div class="spec"><span>${l}</span><b>${v}</b></div>`;
+    return `<div class="specs">${st.timed?sp('En marcha',tfmt(st.mov)):''}${sp('Media',r.dur>0?Math.round(r.km/(r.dur/3600))+' km/h':'—')}${st.vmov?sp('Media en marcha',Math.round(st.vmov)+' km/h'):''}${st.timed?sp('Velocidad máx.',Math.round(st.vmax)+' km/h'):''}${st.timed?sp('Paradas',st.stops+(st.stops?' · '+tfmt(st.stopT):'')):''}</div>
+    ${st.timed&&st.sp.length>2?`<div class="chart"><span>Velocidad (km/h)</span>${lineChart(st.sp,360,110,'var(--red)')}</div>`:''}
+    ${st.alt?`<div class="chart"><span>Altitud (m)</span>${lineChart(st.alt,360,110,'#2b7bd6')}</div>`:'<p class="note">Altitud: no disponible en esta ruta.</p>'}`})()}
+  <p style="margin:12px 0 0"><a href="${mapLink(r)}" target="_blank" rel="noopener">Ver sobre el mapa ↗</a> <span class="note">(se abre en geojson.io)</span></p>
+  <div class="btns" style="margin-top:16px;justify-content:space-between"><button type="button" id="delR">Borrar</button><span class="btns"><button type="button" id="gpxR">Exportar GPX</button><button type="button" class="pri" id="dClose">Cerrar</button></span></div><p class="note" id="rNote"></p>`;
+  dF.onkeydown=null;dlg.showModal();leafRoute($('#rmapL'),r.pts);dlg.scrollTop=0;$('#dClose').blur();$('#dClose').onclick=()=>dlg.close();
+  let armed=false;$('#delR').onclick=()=>{if(!armed){armed=true;$('#delR').textContent='¿Seguro? Pulsa otra vez';return}delRoute(r.id).then(render);dlg.close()};
+  $('#gpxR').onclick=()=>{
+    const gpx=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Mi Zontes 368G" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(r.name)}</name><trkseg>${r.pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}">${p[3]!=null?`<ele>${p[3]}</ele>`:''}<time>${new Date(r.start+p[2]*1000).toISOString()}</time></trkpt>`).join('')}</trkseg></trk></gpx>`;
+    dlFile(r.name.replace(/[^\wáéíóúñ -]/gi,'')+'.gpx',gpx,'application/gpx+xml')};
+});
+
+function showFoto(src){$('#motoImg').src=src;$('#hero').classList.add('own');$('#fotoBtn').textContent='Cambiar foto'}
+{const f=LS.get('z368-foto');if(typeof f==='string'&&f.startsWith('data:image/'))showFoto(f)}
+$('#fotoBtn').onclick=()=>$('#fotoFile').click();
+$('#fotoFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const bmp=await createImageBitmap(f);const k=Math.min(1,1000/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    let q=.82,src=c.toDataURL('image/jpeg',q);while(src.length>200000&&q>.4){q-=.1;src=c.toDataURL('image/jpeg',q)}
+    showFoto(src);$('#hdrSub').textContent=LS.set('z368-foto',src)?'Foto guardada ✓':'Foto demasiado grande para guardar'}
+  catch(err){$('#hdrSub').textContent='No he podido usar esa foto'}};
+function dlFile(name,data,type){const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},1000)}
+$('#bkOut').onclick=()=>{const d={app:'mi-zontes-368g',v:1,fecha:new Date().toISOString(),estado:S,rutas:routes,foto:LS.get('z368-foto')||($('#hero').classList.contains('own')?$('#motoImg').src:null)};
+  dlFile('mi-moto-copia-'+today()+'.json',JSON.stringify(d),'application/json');$('#bkNote').textContent='Copia descargada.'};
+$('#bkIn').onclick=()=>$('#bkFile').click();
+$('#bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text());if(d.app!=='mi-zontes-368g'||!d.estado)throw 0;
+    S=Object.assign({odo:0,since:today(),done:{},log:[],setup:false},d.estado);applyCfg();
+    for(const r of (Array.isArray(d.rutas)?d.rutas:[]))if(!routes.some(x=>x.id===r.id)){await saveRoute(r)}
+    if(typeof d.foto==='string'&&d.foto.startsWith('data:image/')){showFoto(d.foto);LS.set('z368-foto',d.foto)}
+    save();render();$('#bkNote').textContent='Copia cargada: '+S.log.length+' registros y '+routes.length+' rutas.'}
+  catch(err){$('#bkNote').textContent='Ese archivo no es una copia de esta app.'}};
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+boot();
+}
+</script>
+</body></html>
