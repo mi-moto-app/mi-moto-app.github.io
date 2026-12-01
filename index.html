@@ -167,7 +167,7 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
   <section id="v-home">
     <div id="hello" class="banner" hidden></div>
     <div class="top2">
-    <div class="hero" id="hero"><img id="motoImg" src="moto.webp" alt="Tu moto"><button class="sm" type="button" id="fotoBtn">Poner mi foto</button><input type="file" id="fotoFile" accept="image/*" hidden></div>
+    <div class="hero" id="hero"><img id="motoImg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 150'%3E%3Cg fill='%23b7bec5'%3E%3Cpath d='M30 104c0-24 14-40 36-44l44-2c8 0 12 4 12 10v22h38l10-48-10-14h-8v-10h22l8 16-14 66c-2 8-8 12-16 12H38c-5 0-8-3-8-8z'/%3E%3Crect x='60' y='42' width='56' height='14' rx='7'/%3E%3C/g%3E%3Cg fill='none' stroke='%238d959d' stroke-width='9'%3E%3Ccircle cx='62' cy='114' r='20'/%3E%3Ccircle cx='186' cy='114' r='20'/%3E%3C/g%3E%3C/svg%3E" alt="Tu moto"><button class="sm" type="button" id="fotoBtn">Poner mi foto</button><input type="file" id="fotoFile" accept="image/*" hidden></div>
     <div class="card"><div class="fig" id="gauge"></div></div>
     </div>
 
@@ -195,13 +195,13 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
     <h2>Sugerencias o fallos</h2>
     <p class="note">¿Algo no funciona o echas algo en falta? Cuéntalo y le llega al creador de la app.</p>
     <div class="btns"><button type="button" class="pri" id="fbBtn">Enviar sugerencia o fallo</button></div>
-    <p class="note" id="appVer" style="margin-top:14px">Versión 12</p>
+    <p class="note" id="appVer" style="margin-top:14px">Versión 13</p>
   </section>
 
   <section id="v-man" hidden>
     <h2>Buscar en el manual</h2>
     <p class="note">Escribe palabras clave y te enseño dónde lo dice el manual, con su página.</p>
-    <div class="mansrc"><span class="note" id="manName">Manual: Zontes 368G (v5.2)</span><button type="button" class="sm" id="manBtn">Cargar el PDF de mi manual</button><button type="button" class="sm" id="manReset" hidden>Volver al de la 368G</button><input type="file" id="manFile" accept="application/pdf,.pdf" hidden></div>
+    <div class="mansrc"><span class="note" id="manName">Sin manual</span><button type="button" class="sm" id="manBtn">Cargar el PDF de mi manual</button><button type="button" class="sm" id="manZ" hidden>Usar el de la Zontes 368G</button><button type="button" class="sm" id="manReset" hidden>Quitar manual</button><input type="file" id="manFile" accept="application/pdf,.pdf" hidden></div>
     <form class="ask" id="askForm"><input id="q" type="search" placeholder="aceite, batería, fusibles…" autocomplete="off"><button class="pri" id="askBtn">Buscar</button></form>
     <div class="chips" id="chips"></div>
     <div class="card" id="hits" hidden></div>
@@ -325,7 +325,7 @@ function render(){
   for(const x of $('#planMode').children)x.setAttribute('aria-pressed',x.dataset.m===planMode);
   $('#odoTxt').textContent=fmt(S.odo).padStart(5,'0');$('#appName').firstChild.textContent=(S.nombre||'Mi moto')+' ';{const L_=(S.nombre||'Mi moto').length;$('#appName').style.fontSize=L_>20?'22px':L_>14?'27px':''}
   const all=T.map(due).sort((a,b)=>b.f-a.f);
-  const h=$('#hello');h.hidden=S.setup;h.innerHTML='Pulsa el cuentakilómetros negro de arriba para poner los km de tu moto y la fecha de compra. Si no tienes una Zontes 368G, cambia los datos y el plan en Mantenimiento → Mi moto.';
+  const h=$('#hello');h.hidden=S.setup;h.innerHTML='Pulsa el cuentakilómetros negro de arriba para poner los km de tu moto y la fecha de compra. Luego, en Mantenimiento, usa <b>Rellenar con una IA</b> para poner los datos y el plan de tu moto.';
   $('#nextList').innerHTML=all.slice(0,4).map(x=>rowHtml(x,false)).join('');
   $('#allList').innerHTML=planHtml(all);
   $('#logList').innerHTML=S.log.length?S.log.slice().reverse().map(l=>`<div class="row"><div><b>${esc((T.find(t=>t.id===l.task)||{}).n||l.task)}</b><div class="meta">${esc(fdate(l.date))} · ${fmt(l.km)} km</div></div><span class="btns"><button class="sm" data-edit="${esc(l.id)}">Editar</button><button class="sm" data-undo="${esc(l.id)}">Quitar</button></span></div>`).join(''):'<p class="note">Aún no has apuntado nada. Cuando hagas una revisión o un cambio, pulsa «Hecho» arriba.</p>';
@@ -410,7 +410,7 @@ function parseAI(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<
   return{modelo:str(j.modelo,40),datos,plan}}
 // ---- sugerencias o fallos ----
 const FEEDBACK={wa:'',mail:'mifichaje.sugerencias@gmail.com'};
-const APPV='12';
+const APPV='13';
 $('#fbBtn').onclick=()=>{dF.innerHTML=`<h3>Sugerencia o fallo</h3><div class="seg" id="fbT" style="margin:4px 0 6px"><button type="button" data-t="Fallo" aria-pressed="true">Algo falla</button><button type="button" data-t="Sugerencia" aria-pressed="false">Tengo una idea</button></div>
   <label for="fbX">Cuéntalo con tus palabras</label><textarea id="fbX" rows="5" style="resize:vertical" placeholder="Qué estabas haciendo y qué ha pasado…"></textarea><p class="note" id="fbN">Se añade el modelo de tu moto y tu tipo de móvil para que sea más fácil arreglarlo.</p>
   <div class="btns" style="margin-top:12px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button><button type="button" class="pri" id="dOk">Enviar</button></div>`;
@@ -463,7 +463,7 @@ let PAGES=null,IDF={};
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const STOP=new Set('el la los las de del y o a en un una que con por para es se como cuando mi me lo le al su sus si no hay cada cual cuanto cuanta cuantos que donde puedo debo tengo hacer'.split(' '));
 const toks=s=>norm(s).match(/[a-z0-9]{3,}/g)?.filter(w=>!STOP.has(w))||[];
-async function loadManual(){if(PAGES)return PAGES;const own=await idb('get',K('manual'));const raw=own?.pages||await (await fetch('manual.json')).json();PAGES=raw.map(p=>({...p,w:toks(p.t)}));IDF={};
+async function loadManual(){if(PAGES)return PAGES;const own=await idb('get',K('manual'));const raw=own?.pages||(S.zman?await (await fetch('manual.json')).json():null);if(!raw)return null;PAGES=raw.map(p=>({...p,w:toks(p.t)}));IDF={};
   const df={};for(const p of PAGES)for(const w of new Set(p.w))df[w]=(df[w]||0)+1;for(const w in df)IDF[w]=Math.log(PAGES.length/df[w]);return PAGES}
 function retrieve(q){const qs=toks(q);return PAGES.map(p=>{let s=0;for(const w of qs){const stem=w.slice(0,6);let c=0;for(const x of p.w)if(x.startsWith(stem))c++;if(c)s+=(1+Math.log(c))*(IDF[w]||IDF[Object.keys(IDF).find(k=>k.startsWith(stem))]||1)}return{p,s}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,5).map(x=>x.p)}
 function snippets(t,qs){const n=norm(t);const out=[];const used=[];
@@ -476,14 +476,14 @@ $('#chips').innerHTML=CH.map(c=>`<button type="button">${esc(c)}</button>`).join
 $('#chips').onclick=e=>{const b=e.target.closest('button');if(b){$('#q').value=b.textContent;$('#askForm').requestSubmit()}};
 $('#askForm').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();const box=$('#hits');if(!q){box.hidden=true;return}
   box.hidden=false;box.textContent='Buscando…';
-  try{await loadManual();const qs=toks(q);const res=PAGES.map(p=>{let s=0;for(const w of qs){const stem=w.slice(0,6);let c=0;for(const x of p.w)if(x.startsWith(stem))c++;if(c)s+=(1+Math.log(c))*(IDF[w]||1)}return{p,s}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,8);
+  try{if(!await loadManual()){box.innerHTML='<p class="note">Aún no hay manual. Pulsa <b>Cargar el PDF de mi manual</b> para buscar en el tuyo.</p>';return}const qs=toks(q);const res=PAGES.map(p=>{let s=0;for(const w of qs){const stem=w.slice(0,6);let c=0;for(const x of p.w)if(x.startsWith(stem))c++;if(c)s+=(1+Math.log(c))*(IDF[w]||1)}return{p,s}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,8);
     box.innerHTML=res.length?res.map(({p})=>`<div class="hit"><div class="pg">Página ${p.p}</div>${snippets(p.t,qs).map(x=>`<p>${x}</p>`).join('')}</div>`).join(''):'<p class="note">No encuentro eso en el manual. Prueba con otra palabra.</p>';
   }catch(err){box.textContent='No he podido abrir el manual.'}};
 // manual propio en PDF (se lee en el móvil con pdf.js y se guarda en este dispositivo)
 function idb(op,key,val){return new Promise(res=>{try{const rq=indexedDB.open('mimoto',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('kv');
   rq.onsuccess=()=>{try{const tx=rq.result.transaction('kv',op==='get'?'readonly':'readwrite');const st=tx.objectStore('kv');const r=op==='get'?st.get(key):op==='del'?st.delete(key):st.put(val,key);r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}};rq.onerror=()=>res(null)}catch(e){res(null)}})}
-async function manInfo(){const own=await idb('get',K('manual'));$('#manName').textContent=own?'Manual: '+own.name+' ('+own.pages.length+' págs.)':'Manual: Zontes 368G (v5.2)';$('#manReset').hidden=!own}
-manInfo();
+async function manInfo(){const own=await idb('get',K('manual'));$('#manName').textContent=own?'Manual: '+own.name+' ('+own.pages.length+' págs.)':S.zman?'Manual: Zontes 368G (v5.2)':'Sin manual todavía';$('#manReset').hidden=!(own||S.zman);$('#manZ').hidden=!!(own||S.zman)}
+setTimeout(manInfo,0);
 function loadScript(src){return new Promise((ok,ko)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=ko;document.head.appendChild(e)})}
 $('#manBtn').onclick=()=>$('#manFile').click();
 $('#manFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const box=$('#hits');box.hidden=false;box.textContent='Leyendo el PDF…';
@@ -493,7 +493,8 @@ $('#manFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
     const chars=pages.reduce((n,p)=>n+p.t.length,0);if(chars<200){box.textContent='Ese PDF no tiene texto que se pueda buscar (parece escaneado).';return}
     await idb('put',K('manual'),{name:f.name.replace(/\.pdf$/i,'').slice(0,60),pages});PAGES=null;await manInfo();box.textContent='Manual cargado. Ya puedes buscar en él. Las páginas son las del PDF.'}
   catch(err){box.textContent='No he podido leer ese PDF. Comprueba que tienes internet la primera vez.'}};
-$('#manReset').onclick=async()=>{await idb('del',K('manual'));PAGES=null;await manInfo();$('#hits').hidden=true};
+$('#manReset').onclick=async()=>{await idb('del',K('manual'));S.zman=false;save();PAGES=null;await manInfo();$('#hits').hidden=true};
+$('#manZ').onclick=async()=>{S.zman=true;save();PAGES=null;await manInfo();$('#hits').hidden=true};
 
 // ---------- rutas ----------
 const hav=(a,b)=>{const R=6371,toR=Math.PI/180,dLa=(b[0]-a[0])*toR,dLo=(b[1]-a[1])*toR;const h=Math.sin(dLa/2)**2+Math.cos(a[0]*toR)*Math.cos(b[0]*toR)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
@@ -636,11 +637,23 @@ function dlFile(name,data,type){const u=URL.createObjectURL(new Blob([data],{typ
 $('#wipeAll').onclick=()=>{dF.innerHTML=`<h3>¿Borrar todos los datos?</h3><p class="note">Se borran <b>todas tus motos</b>: km, historial, datos rápidos, plan, manuales cargados, fotos y rutas. La app vuelve a quedar como recién instalada. No se puede deshacer, así que si quieres conservar algo, guarda antes una copia.</p><div class="btns" style="margin-top:16px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button><button type="button" class="pri" id="dOk">Borrar todo</button></div>`;
   $('#dNo').onclick=()=>dlg.close();$('#dOk').onclick=async()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('z368-')).forEach(k=>localStorage.removeItem(k))}catch(e){}await new Promise(r=>{try{const q=indexedDB.deleteDatabase('mimoto');q.onsuccess=q.onerror=q.onblocked=()=>r()}catch(e){r()}});location.reload()};
   dF.onkeydown=null;dlg.showModal();dlg.scrollTop=0};
-$('#bkOut').onclick=()=>{const d={app:'mi-zontes-368g',v:1,fecha:new Date().toISOString(),estado:S,rutas:routes,foto:LS.get(K('z368-foto'))||($('#hero').classList.contains('own')?$('#motoImg').src:null)};
-  dlFile('mi-moto-copia-'+today()+'.json',JSON.stringify(d),'application/json');$('#bkNote').textContent='Copia descargada.'};
+const sfx=id=>id?'@'+id:'';
+$('#bkOut').onclick=async()=>{save();const bikes={};
+  for(const m of MOTOS.list){const x=sfx(m.id);let man=null;try{man=await idb('get','manual'+x)}catch(e){}
+    bikes[m.id]={estado:LS.get('z368-state'+x),rutas:LS.get('z368-routes'+x)||[],foto:LS.get('z368-foto'+x),manual:man||null}}
+  const d={app:'mi-zontes-368g',v:2,fecha:new Date().toISOString(),motos:MOTOS,bikes};
+  dlFile('mi-moto-copia-'+today()+'.json',JSON.stringify(d),'application/json');$('#bkNote').textContent=`Copia descargada (${MOTOS.list.length} ${MOTOS.list.length>1?'motos':'moto'}).`};
 $('#bkIn').onclick=()=>$('#bkFile').click();
 $('#bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const d=JSON.parse(await f.text());if(d.app!=='mi-zontes-368g'||!d.estado)throw 0;
+  try{const d=JSON.parse(await f.text());if(d.app!=='mi-zontes-368g')throw 0;
+    if(d.v===2&&d.bikes&&d.motos&&Array.isArray(d.motos.list)){
+      for(const m of d.motos.list){const b=d.bikes[m.id];if(!b||typeof m.id!=='string'||!/^[a-z0-9]*$/.test(m.id))continue;const x=sfx(m.id);
+        if(b.estado)LS.set('z368-state'+x,b.estado);LS.set('z368-routes'+x,Array.isArray(b.rutas)?b.rutas:[]);
+        if(typeof b.foto==='string'&&b.foto.startsWith('data:image/'))LS.set('z368-foto'+x,b.foto);else try{localStorage.removeItem('z368-foto'+x)}catch(_){}
+        if(b.manual&&Array.isArray(b.manual.pages))await idb('put','manual'+x,b.manual);
+        if(!MOTOS.list.some(y=>y.id===m.id))MOTOS.list.push({id:m.id})}
+      MOTOS.cur=d.motos.list[0]?.id??MOTOS.cur;saveMotos();location.reload();return}
+    if(!d.estado)throw 0;
     S=Object.assign({odo:0,since:today(),done:{},log:[],setup:false},d.estado);applyCfg();
     for(const r of (Array.isArray(d.rutas)?d.rutas:[]))if(!routes.some(x=>x.id===r.id)){await saveRoute(r)}
     if(typeof d.foto==='string'&&d.foto.startsWith('data:image/')){showFoto(d.foto);LS.set(K('z368-foto'),d.foto)}
