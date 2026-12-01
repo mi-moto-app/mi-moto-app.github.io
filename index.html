@@ -392,7 +392,7 @@ function parseAI(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<
   if(!datos.length&&!plan.length)return 'La respuesta no trae datos ni tareas. Prueba otra vez con la IA.';
   return{modelo:str(j.modelo,40),datos,plan}}
 // ---- sugerencias o fallos ----
-const FEEDBACK={wa:'',mail:'fabianmz85@gmail.com'};
+const FEEDBACK={wa:'',mail:'mifichaje.sugerencias@gmail.com'};
 const APPV='2026-12-01';
 $('#fbBtn').onclick=()=>{dF.innerHTML=`<h3>Sugerencia o fallo</h3><div class="seg" id="fbT" style="margin:4px 0 6px"><button type="button" data-t="Fallo" aria-pressed="true">Algo falla</button><button type="button" data-t="Sugerencia" aria-pressed="false">Tengo una idea</button></div>
   <label for="fbX">Cuéntalo con tus palabras</label><textarea id="fbX" rows="5" style="resize:vertical" placeholder="Qué estabas haciendo y qué ha pasado…"></textarea><p class="note" id="fbN">Se añade el modelo de tu moto y tu tipo de móvil para que sea más fácil arreglarlo.</p>
