@@ -127,7 +127,7 @@ nav button[aria-current=true]{color:var(--red)}
 .pills span{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:2px 10px;font-size:13px;color:var(--mute)}
 .route .pills span b{display:inline;font:600 14px Barlow,sans-serif;color:var(--ink)}
 .note{color:var(--mute);font-size:14px}
-.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}.motoL{display:grid;gap:8px}.motoL button{text-align:left;font-size:17px}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);width:min(420px,92vw);padding:18px}
 dialog::backdrop{background:rgb(0 0 0/.45)}
 dialog h3{font:700 24px 'Barlow Condensed',sans-serif;margin:0 0 10px}
@@ -159,7 +159,7 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
 </head><body>
 
 <header class="gut"><div class="wrap">
-  <div><h1 id="appName" title="Toca para cambiar el nombre" style="cursor:pointer">Mi moto <span style="font-size:18px;opacity:.45">✎</span></h1><div class="sub" id="hdrSub">Mantenimiento, manual y rutas</div></div>
+  <div><h1 id="appName" title="Toca para cambiar de moto o de nombre" style="cursor:pointer">Mi moto <span style="font-size:20px;opacity:.55">▾</span></h1><div class="sub" id="hdrSub">Mantenimiento, manual y rutas</div></div>
   <button class="odo" id="odoBtn" aria-label="Cambiar kilómetros"><span id="odoTxt">0</span><small>km</small></button>
 </div></header>
 
@@ -262,6 +262,9 @@ const ZONTES_SPECS=[['Refrigerante','540 cc','Anticongelante de etilenglicol par
 const DEF_SPECS=ZONTES_SPECS.map(x=>[x[0],'','']);
 
 let S={odo:0,since:today(),done:{},log:[],setup:false};
+const MOTOS=(()=>{let m=null;try{m=JSON.parse(localStorage.getItem('z368-motos'))}catch(e){}if(!m||!Array.isArray(m.list)||!m.list.length)m={list:[{id:''}],cur:''};if(!m.list.some(x=>x.id===m.cur))m.cur=m.list[0].id;return m})();
+const K=b=>b+(MOTOS.cur?'@'+MOTOS.cur:'');
+function saveMotos(){try{localStorage.setItem('z368-motos',JSON.stringify(MOTOS));return true}catch(e){return false}}
 let routes=[];
 let T=DEF_T,SPECS=DEF_SPECS;
 function applyCfg(){T=Array.isArray(S.tasks)&&S.tasks.length?S.tasks:DEF_T;SPECS=Array.isArray(S.specs)?S.specs:DEF_SPECS}
@@ -332,11 +335,11 @@ const gro=new ResizeObserver(drawGauge);gro.observe($('#gauge'));
 // ---------- persistencia (solo en este dispositivo) ----------
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const hh=()=>new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
-function save(){applyCfg();const ok=LS.set('z368-state',S);$('#hdrSub').textContent=ok?'Guardado ✓ '+hh():'No se ha podido guardar en este dispositivo';return Promise.resolve()}
+function save(){applyCfg();const ok=LS.set(K('z368-state'),S);$('#hdrSub').textContent=ok?'Guardado ✓ '+hh():'No se ha podido guardar en este dispositivo';return Promise.resolve()}
 window.addEventListener('error',e=>{$('#hdrSub').textContent='Error: '+(e.message||'desconocido')});
-async function saveRoute(r){routes.unshift(r);if(!LS.set('z368-routes',routes))$('#hdrSub').textContent='Sin espacio para guardar rutas'}
-async function delRoute(id){routes=routes.filter(r=>r.id!==id);LS.set('z368-routes',routes)}
-function boot(){const l=LS.get('z368-state');if(l)S=Object.assign(S,l);if(l&&l.specsV!==2){delete S.specs;S.specsV=2;LS.set('z368-state',S)}S.specsV=2;applyCfg();routes=LS.get('z368-routes')||[];render()}
+async function saveRoute(r){routes.unshift(r);if(!LS.set(K('z368-routes'),routes))$('#hdrSub').textContent='Sin espacio para guardar rutas'}
+async function delRoute(id){routes=routes.filter(r=>r.id!==id);LS.set(K('z368-routes'),routes)}
+function boot(){const l=LS.get(K('z368-state'));if(l)S=Object.assign(S,l);if(l&&l.specsV!==2){delete S.specs;S.specsV=2;LS.set(K('z368-state'),S)}S.specsV=2;applyCfg();routes=LS.get(K('z368-routes'))||[];render()}
 
 // ---------- diálogos ----------
 const dlg=$('#dlg'),dF=$('#dlgForm');
@@ -418,7 +421,20 @@ $('#fbBtn').onclick=()=>{dF.innerHTML=`<h3>Sugerencia o fallo</h3><div class="se
     if(!url){$('#fbN').textContent='El envío aún no está configurado.';return}
     dlg.close();$('#hdrSub').textContent='¡Gracias! Termina de enviarlo en tu correo.';location.href=url};
   dF.onkeydown=null;dlg.showModal();setTimeout(()=>$('#fbX').focus(),50)};
-$('#appName').onclick=()=>ask(`<h3>Nombre de tu moto</h3><label for="fNm">Aparece arriba en la app</label><input id="fNm" name="nm" maxlength="30" value="${esc(S.nombre||'Mi moto')}">`,fd=>{S.nombre=String(fd.get('nm')||'').trim().slice(0,30)||'';render();save()});
+const motoName=m=>{if(m.id===MOTOS.cur)return S.nombre||'Mi moto';const st=LS.get('z368-state'+(m.id?'@'+m.id:''));return st&&st.nombre||'Mi moto'};
+const rename=()=>ask(`<h3>Nombre de tu moto</h3><label for="fNm">Aparece arriba en la app</label><input id="fNm" name="nm" maxlength="30" value="${esc(S.nombre||'Mi moto')}">`,fd=>{S.nombre=String(fd.get('nm')||'').trim().slice(0,30)||'';render();save()});
+$('#appName').onclick=()=>{const many=MOTOS.list.length>1;
+  dF.innerHTML=`<h3>Tus motos</h3><div class="motoL">${MOTOS.list.map((m,i)=>`<button type="button" data-m="${i}" class="${m.id===MOTOS.cur?'pri':''}">${m.id===MOTOS.cur?'✓ ':''}${esc(motoName(m))}</button>`).join('')}</div>
+  <div class="btns" style="margin-top:12px">${MOTOS.list.length<5?'<button type="button" id="mAdd">＋ Añadir otra moto</button>':''}<button type="button" id="mRen">✎ Cambiar nombre</button>${many?'<button type="button" id="mDel">Borrar esta moto</button>':''}</div>
+  <p class="note">Cada moto guarda sus km, mantenimiento, datos, manual, foto y rutas por separado.</p>
+  <div class="btns" style="margin-top:12px;justify-content:flex-end"><button type="button" id="dNo">Cerrar</button></div>`;
+  const go=id=>{MOTOS.cur=id;saveMotos();location.reload()};
+  dF.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const m=MOTOS.list[+b.dataset.m];if(m.id===MOTOS.cur)dlg.close();else go(m.id)});
+  $('#dNo').onclick=()=>dlg.close();$('#mRen').onclick=()=>{dlg.close();rename()};
+  if($('#mAdd'))$('#mAdd').onclick=()=>{const id='m'+Date.now().toString(36);MOTOS.list.push({id});LS.set('z368-state@'+id,{odo:0,since:today(),done:{},log:[],setup:false,specsV:2,nombre:'Moto '+MOTOS.list.length});go(id)};
+  if($('#mDel'))$('#mDel').onclick=()=>{dF.innerHTML=`<h3>¿Borrar ${esc(S.nombre||'Mi moto')}?</h3><p class="note">Se borran sus km, historial, datos, foto y rutas de este móvil. No se puede deshacer. Si quieres guardarlos antes, usa la copia de seguridad.</p><div class="btns" style="margin-top:16px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button><button type="button" class="pri" id="dOk">Borrar</button></div>`;
+    $('#dNo').onclick=()=>dlg.close();$('#dOk').onclick=async()=>{for(const k of ['z368-state','z368-routes','z368-foto'])try{localStorage.removeItem(K(k))}catch(e){}await idb('del',K('manual'));MOTOS.list=MOTOS.list.filter(m=>m.id!==MOTOS.cur);go(MOTOS.list[0].id)}};
+  dF.onkeydown=null;dlg.showModal();dlg.scrollTop=0};
 document.addEventListener('click',e=>{
   const d=e.target.closest('[data-done]');
   if(d){const t=T.find(x=>x.id===d.dataset.done);
@@ -445,7 +461,7 @@ let PAGES=null,IDF={};
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const STOP=new Set('el la los las de del y o a en un una que con por para es se como cuando mi me lo le al su sus si no hay cada cual cuanto cuanta cuantos que donde puedo debo tengo hacer'.split(' '));
 const toks=s=>norm(s).match(/[a-z0-9]{3,}/g)?.filter(w=>!STOP.has(w))||[];
-async function loadManual(){if(PAGES)return PAGES;const own=await idb('get','manual');const raw=own?.pages||await (await fetch('manual.json')).json();PAGES=raw.map(p=>({...p,w:toks(p.t)}));IDF={};
+async function loadManual(){if(PAGES)return PAGES;const own=await idb('get',K('manual'));const raw=own?.pages||await (await fetch('manual.json')).json();PAGES=raw.map(p=>({...p,w:toks(p.t)}));IDF={};
   const df={};for(const p of PAGES)for(const w of new Set(p.w))df[w]=(df[w]||0)+1;for(const w in df)IDF[w]=Math.log(PAGES.length/df[w]);return PAGES}
 function retrieve(q){const qs=toks(q);return PAGES.map(p=>{let s=0;for(const w of qs){const stem=w.slice(0,6);let c=0;for(const x of p.w)if(x.startsWith(stem))c++;if(c)s+=(1+Math.log(c))*(IDF[w]||IDF[Object.keys(IDF).find(k=>k.startsWith(stem))]||1)}return{p,s}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,5).map(x=>x.p)}
 function snippets(t,qs){const n=norm(t);const out=[];const used=[];
@@ -464,7 +480,7 @@ $('#askForm').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim()
 // manual propio en PDF (se lee en el móvil con pdf.js y se guarda en este dispositivo)
 function idb(op,key,val){return new Promise(res=>{try{const rq=indexedDB.open('mimoto',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('kv');
   rq.onsuccess=()=>{try{const tx=rq.result.transaction('kv',op==='get'?'readonly':'readwrite');const st=tx.objectStore('kv');const r=op==='get'?st.get(key):op==='del'?st.delete(key):st.put(val,key);r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}};rq.onerror=()=>res(null)}catch(e){res(null)}})}
-async function manInfo(){const own=await idb('get','manual');$('#manName').textContent=own?'Manual: '+own.name+' ('+own.pages.length+' págs.)':'Manual: Zontes 368G (v5.2)';$('#manReset').hidden=!own}
+async function manInfo(){const own=await idb('get',K('manual'));$('#manName').textContent=own?'Manual: '+own.name+' ('+own.pages.length+' págs.)':'Manual: Zontes 368G (v5.2)';$('#manReset').hidden=!own}
 manInfo();
 function loadScript(src){return new Promise((ok,ko)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=ko;document.head.appendChild(e)})}
 $('#manBtn').onclick=()=>$('#manFile').click();
@@ -473,9 +489,9 @@ $('#manFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
     const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;const pages=[];
     for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const tc=await pg.getTextContent();pages.push({p:i,t:tc.items.map(x=>x.str).join(' ').replace(/\s+/g,' ').trim()});if(i%10===0)box.textContent=`Leyendo el PDF… página ${i} de ${pdf.numPages}`}
     const chars=pages.reduce((n,p)=>n+p.t.length,0);if(chars<200){box.textContent='Ese PDF no tiene texto que se pueda buscar (parece escaneado).';return}
-    await idb('put','manual',{name:f.name.replace(/\.pdf$/i,'').slice(0,60),pages});PAGES=null;await manInfo();box.textContent='Manual cargado. Ya puedes buscar en él. Las páginas son las del PDF.'}
+    await idb('put',K('manual'),{name:f.name.replace(/\.pdf$/i,'').slice(0,60),pages});PAGES=null;await manInfo();box.textContent='Manual cargado. Ya puedes buscar en él. Las páginas son las del PDF.'}
   catch(err){box.textContent='No he podido leer ese PDF. Comprueba que tienes internet la primera vez.'}};
-$('#manReset').onclick=async()=>{await idb('del','manual');PAGES=null;await manInfo();$('#hits').hidden=true};
+$('#manReset').onclick=async()=>{await idb('del',K('manual'));PAGES=null;await manInfo();$('#hits').hidden=true};
 
 // ---------- rutas ----------
 const hav=(a,b)=>{const R=6371,toR=Math.PI/180,dLa=(b[0]-a[0])*toR,dLo=(b[1]-a[1])*toR;const h=Math.sin(dLa/2)**2+Math.cos(a[0]*toR)*Math.cos(b[0]*toR)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
@@ -607,22 +623,22 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-rou
 });
 
 function showFoto(src){$('#motoImg').src=src;$('#hero').classList.add('own');$('#fotoBtn').textContent='Cambiar foto'}
-{const f=LS.get('z368-foto');if(typeof f==='string'&&f.startsWith('data:image/'))showFoto(f)}
+{const f=LS.get(K('z368-foto'));if(typeof f==='string'&&f.startsWith('data:image/'))showFoto(f)}
 $('#fotoBtn').onclick=()=>$('#fotoFile').click();
 $('#fotoFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const bmp=await createImageBitmap(f);const k=Math.min(1,1000/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
     let q=.82,src=c.toDataURL('image/jpeg',q);while(src.length>200000&&q>.4){q-=.1;src=c.toDataURL('image/jpeg',q)}
-    showFoto(src);$('#hdrSub').textContent=LS.set('z368-foto',src)?'Foto guardada ✓':'Foto demasiado grande para guardar'}
+    showFoto(src);$('#hdrSub').textContent=LS.set(K('z368-foto'),src)?'Foto guardada ✓':'Foto demasiado grande para guardar'}
   catch(err){$('#hdrSub').textContent='No he podido usar esa foto'}};
 function dlFile(name,data,type){const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},1000)}
-$('#bkOut').onclick=()=>{const d={app:'mi-zontes-368g',v:1,fecha:new Date().toISOString(),estado:S,rutas:routes,foto:LS.get('z368-foto')||($('#hero').classList.contains('own')?$('#motoImg').src:null)};
+$('#bkOut').onclick=()=>{const d={app:'mi-zontes-368g',v:1,fecha:new Date().toISOString(),estado:S,rutas:routes,foto:LS.get(K('z368-foto'))||($('#hero').classList.contains('own')?$('#motoImg').src:null)};
   dlFile('mi-moto-copia-'+today()+'.json',JSON.stringify(d),'application/json');$('#bkNote').textContent='Copia descargada.'};
 $('#bkIn').onclick=()=>$('#bkFile').click();
 $('#bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const d=JSON.parse(await f.text());if(d.app!=='mi-zontes-368g'||!d.estado)throw 0;
     S=Object.assign({odo:0,since:today(),done:{},log:[],setup:false},d.estado);applyCfg();
     for(const r of (Array.isArray(d.rutas)?d.rutas:[]))if(!routes.some(x=>x.id===r.id)){await saveRoute(r)}
-    if(typeof d.foto==='string'&&d.foto.startsWith('data:image/')){showFoto(d.foto);LS.set('z368-foto',d.foto)}
+    if(typeof d.foto==='string'&&d.foto.startsWith('data:image/')){showFoto(d.foto);LS.set(K('z368-foto'),d.foto)}
     save();render();$('#bkNote').textContent='Copia cargada: '+S.log.length+' registros y '+routes.length+' rutas.'}
   catch(err){$('#bkNote').textContent='Ese archivo no es una copia de esta app.'}};
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
