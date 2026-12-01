@@ -190,6 +190,7 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
     <h2>Copia de seguridad</h2>
     <p class="note">Descarga tus datos (km, historial, rutas y foto) en un archivo, o carga una copia guardada antes.</p>
     <div class="btns"><button type="button" id="bkOut">Guardar copia</button><button type="button" id="bkIn">Cargar copia</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
+    <div class="btns" style="margin-top:10px"><button type="button" id="wipeAll">Borrar todos los datos</button></div>
     <p class="note" id="bkNote"></p>
     <h2>Sugerencias o fallos</h2>
     <p class="note">¿Algo no funciona o echas algo en falta? Cuéntalo y le llega al creador de la app.</p>
@@ -631,6 +632,9 @@ $('#fotoFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if
     showFoto(src);$('#hdrSub').textContent=LS.set(K('z368-foto'),src)?'Foto guardada ✓':'Foto demasiado grande para guardar'}
   catch(err){$('#hdrSub').textContent='No he podido usar esa foto'}};
 function dlFile(name,data,type){const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},1000)}
+$('#wipeAll').onclick=()=>{dF.innerHTML=`<h3>¿Borrar todos los datos?</h3><p class="note">Se borran <b>todas tus motos</b>: km, historial, datos rápidos, plan, manuales cargados, fotos y rutas. La app vuelve a quedar como recién instalada. No se puede deshacer, así que si quieres conservar algo, guarda antes una copia.</p><div class="btns" style="margin-top:16px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button><button type="button" class="pri" id="dOk">Borrar todo</button></div>`;
+  $('#dNo').onclick=()=>dlg.close();$('#dOk').onclick=async()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('z368-')).forEach(k=>localStorage.removeItem(k))}catch(e){}await new Promise(r=>{try{const q=indexedDB.deleteDatabase('mimoto');q.onsuccess=q.onerror=q.onblocked=()=>r()}catch(e){r()}});location.reload()};
+  dF.onkeydown=null;dlg.showModal();dlg.scrollTop=0};
 $('#bkOut').onclick=()=>{const d={app:'mi-zontes-368g',v:1,fecha:new Date().toISOString(),estado:S,rutas:routes,foto:LS.get(K('z368-foto'))||($('#hero').classList.contains('own')?$('#motoImg').src:null)};
   dlFile('mi-moto-copia-'+today()+'.json',JSON.stringify(d),'application/json');$('#bkNote').textContent='Copia descargada.'};
 $('#bkIn').onclick=()=>$('#bkFile').click();
