@@ -195,6 +195,7 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
     <h2>Sugerencias o fallos</h2>
     <p class="note">¿Algo no funciona o echas algo en falta? Cuéntalo y le llega al creador de la app.</p>
     <div class="btns"><button type="button" class="pri" id="fbBtn">Enviar sugerencia o fallo</button></div>
+    <p class="note" id="appVer" style="margin-top:14px">Versión 12</p>
   </section>
 
   <section id="v-man" hidden>
@@ -409,7 +410,7 @@ function parseAI(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<
   return{modelo:str(j.modelo,40),datos,plan}}
 // ---- sugerencias o fallos ----
 const FEEDBACK={wa:'',mail:'mifichaje.sugerencias@gmail.com'};
-const APPV='2026-12-01';
+const APPV='12';
 $('#fbBtn').onclick=()=>{dF.innerHTML=`<h3>Sugerencia o fallo</h3><div class="seg" id="fbT" style="margin:4px 0 6px"><button type="button" data-t="Fallo" aria-pressed="true">Algo falla</button><button type="button" data-t="Sugerencia" aria-pressed="false">Tengo una idea</button></div>
   <label for="fbX">Cuéntalo con tus palabras</label><textarea id="fbX" rows="5" style="resize:vertical" placeholder="Qué estabas haciendo y qué ha pasado…"></textarea><p class="note" id="fbN">Se añade el modelo de tu moto y tu tipo de móvil para que sea más fácil arreglarlo.</p>
   <div class="btns" style="margin-top:12px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button><button type="button" class="pri" id="dOk">Enviar</button></div>`;
@@ -646,7 +647,9 @@ $('#bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
     save();render();$('#bkNote').textContent='Copia cargada: '+S.log.length+' registros y '+routes.length+' rutas.'}
   catch(err){$('#bkNote').textContent='Ese archivo no es una copia de esta app.'}};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'){const had=!!navigator.serviceWorker.controller;let rl=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
 boot();
 }
 </script>
