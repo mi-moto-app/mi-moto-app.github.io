@@ -336,7 +336,7 @@ function save(){applyCfg();const ok=LS.set('z368-state',S);$('#hdrSub').textCont
 window.addEventListener('error',e=>{$('#hdrSub').textContent='Error: '+(e.message||'desconocido')});
 async function saveRoute(r){routes.unshift(r);if(!LS.set('z368-routes',routes))$('#hdrSub').textContent='Sin espacio para guardar rutas'}
 async function delRoute(id){routes=routes.filter(r=>r.id!==id);LS.set('z368-routes',routes)}
-function boot(){const l=LS.get('z368-state');if(l)S=Object.assign(S,l);applyCfg();routes=LS.get('z368-routes')||[];render()}
+function boot(){const l=LS.get('z368-state');if(l)S=Object.assign(S,l);if(l&&l.specsV!==2){delete S.specs;S.specsV=2;LS.set('z368-state',S)}S.specsV=2;applyCfg();routes=LS.get('z368-routes')||[];render()}
 
 // ---------- diálogos ----------
 const dlg=$('#dlg'),dF=$('#dlgForm');
