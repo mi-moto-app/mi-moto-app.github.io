@@ -190,6 +190,9 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
     <p class="note">Descarga tus datos (km, historial, rutas y foto) en un archivo, o carga una copia guardada antes.</p>
     <div class="btns"><button type="button" id="bkOut">Guardar copia</button><button type="button" id="bkIn">Cargar copia</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
     <p class="note" id="bkNote"></p>
+    <h2>Sugerencias o fallos</h2>
+    <p class="note">¿Algo no funciona o echas algo en falta? Cuéntalo y le llega al creador de la app.</p>
+    <div class="btns"><button type="button" class="pri" id="fbBtn">Enviar sugerencia o fallo</button></div>
   </section>
 
   <section id="v-man" hidden>
@@ -388,6 +391,21 @@ function parseAI(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<
   const plan=(Array.isArray(j.plan)?j.plan:[]).map((t,i)=>{const o={id:'ai'+i,n:str(t.n||t.tarea||t.nombre,80),km:num(t.km),m:num(t.m||t.meses),first:num(t.first),fm:num(t.fm),w:/t[uú]/i.test(t.w)?'Tú':'Taller',d:str(t.d||t.nota,200)};for(const k in o)if(o[k]===undefined||o[k]==='')delete o[k];return o}).filter(t=>t.n&&(t.km||t.m)).slice(0,40);
   if(!datos.length&&!plan.length)return 'La respuesta no trae datos ni tareas. Prueba otra vez con la IA.';
   return{modelo:str(j.modelo,40),datos,plan}}
+// ---- sugerencias o fallos ----
+const FEEDBACK={wa:'',mail:'fabianmz85@gmail.com'};
+const APPV='2026-12-01';
+$('#fbBtn').onclick=()=>{dF.innerHTML=`<h3>Sugerencia o fallo</h3><div class="seg" id="fbT" style="margin:4px 0 6px"><button type="button" data-t="Fallo" aria-pressed="true">Algo falla</button><button type="button" data-t="Sugerencia" aria-pressed="false">Tengo una idea</button></div>
+  <label for="fbX">Cuéntalo con tus palabras</label><textarea id="fbX" rows="5" style="resize:vertical" placeholder="Qué estabas haciendo y qué ha pasado…"></textarea><p class="note" id="fbN">Se añade el modelo de tu moto y tu tipo de móvil para que sea más fácil arreglarlo.</p>
+  <div class="btns" style="margin-top:12px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button><button type="button" class="pri" id="dOk">Enviar</button></div>`;
+  let tipo='Fallo';$('#fbT').onclick=e=>{const b=e.target.closest('button');if(!b)return;tipo=b.dataset.t;for(const x of $('#fbT').children)x.setAttribute('aria-pressed',x===b)};
+  $('#dNo').onclick=()=>dlg.close();
+  $('#dOk').onclick=()=>{const t=$('#fbX').value.trim();if(!t){$('#fbN').textContent='Escribe algo antes de enviar.';return}
+    const ua=navigator.userAgent,dev=/iPhone|iPad/.test(ua)?'iPhone/iPad':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Mac/.test(ua)?'Mac':'otro';
+    const msg=`Mi Moto · ${tipo}\n\n${t}\n\n— Moto: ${S.nombre||'Mi moto'} · Dispositivo: ${dev} · Versión: ${APPV}`;
+    let url=null;if(FEEDBACK.wa)url='https://wa.me/'+FEEDBACK.wa+'?text='+encodeURIComponent(msg);else if(FEEDBACK.mail)url='mailto:'+FEEDBACK.mail+'?subject='+encodeURIComponent('Mi Moto · '+tipo)+'&body='+encodeURIComponent(msg);
+    if(!url){$('#fbN').textContent='El envío aún no está configurado.';return}
+    dlg.close();$('#hdrSub').textContent='¡Gracias! Termina de enviarlo en tu correo.';location.href=url};
+  dF.onkeydown=null;dlg.showModal();setTimeout(()=>$('#fbX').focus(),50)};
 $('#appName').onclick=()=>ask(`<h3>Nombre de tu moto</h3><label for="fNm">Aparece arriba en la app</label><input id="fNm" name="nm" maxlength="30" value="${esc(S.nombre||'Mi moto')}">`,fd=>{S.nombre=String(fd.get('nm')||'').trim().slice(0,30)||'';render();save()});
 document.addEventListener('click',e=>{
   const d=e.target.closest('[data-done]');
