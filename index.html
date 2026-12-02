@@ -196,7 +196,7 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
     <h2>Sugerencias o fallos</h2>
     <p class="note">¿Algo no funciona o echas algo en falta? Cuéntalo y le llega al creador de la app.</p>
     <div class="btns"><button type="button" class="pri" id="fbBtn">Enviar sugerencia o fallo</button></div>
-    <p class="note" id="appVer" style="margin-top:14px">Versión 18</p>
+    <p class="note" id="appVer" style="margin-top:14px">Versión 19</p>
   </section>
 
   <section id="v-man" hidden>
@@ -413,7 +413,7 @@ Reglas:
 - "w" = "Taller" o "Tú" (lo que puede hacer el dueño, como mirar niveles).
 - Todo en español.`;
 const aiPrompt=()=>isEV()?AI_PROMPT_EV:AI_PROMPT_GAS;
-$('#aiFill').onclick=()=>{dlg.classList.add('wide');
+function openAI(resume){dlg.classList.add('wide');
   dF.innerHTML=`<h3>Rellenar desde el manual</h3><p class="note">Elige el PDF del manual de tu moto y la app saca sola los datos rápidos. Sin IA ni claves.</p>
   <div class="btns"><button type="button" class="pri" id="aiPdfBtn">📄 Elegir PDF</button><button type="button" id="aiUse" hidden>Usar el que ya tengo</button><input type="file" id="aiPdf" accept="application/pdf,.pdf" hidden></div>
   <p class="note" id="aiPdfN" style="margin:6px 0 0">Se queda guardado en la pestaña Manual para buscar en él.</p>
@@ -426,11 +426,12 @@ $('#aiFill').onclick=()=>{dlg.classList.add('wide');
   <div class="btns"><button type="button" class="pri" id="aiPaste">📥 Pegar respuesta de la IA</button></div>
   <textarea class="aip" id="aiR" placeholder="Mantén pulsado aquí y elige Pegar" style="display:none;margin-top:8px"></textarea><p class="note" id="aiN"></p></details>
   <div class="btns" style="margin-top:12px;justify-content:flex-end"><button type="button" id="dNo">Cerrar</button></div>`;
-  const close=()=>{dlg.close();dlg.classList.remove('wide')};
+  const AIF='mimoto-aiflow',flag=on=>{try{on?localStorage.setItem(AIF,String(Date.now())):localStorage.removeItem(AIF)}catch(e){}};
+  const close=()=>{flag(false);dlg.close();dlg.classList.remove('wide')};
   const apply=txt=>{const r=parseAI(txt);if(typeof r==='string'){$('#aiN').textContent=r;return false}
     if(r.datos.length){const nk=v=>norm(v).replace(/[^a-z]/g,'');const base=SPECS.map(y=>y.slice());const used=new Set();for(const b of base){const m=r.datos.findIndex((d,k)=>!used.has(k)&&(nk(d[0])===nk(b[0])||nk(d[0]).startsWith(nk(b[0]).slice(0,8))));if(m>=0){used.add(m);b[1]=r.datos[m][1];b[2]=r.datos[m][2]}}r.datos.forEach((d,k)=>{if(!used.has(k))base.push(d)});S.specs=base}if(r.plan.length)S.tasks=r.plan;if(r.modelo&&!S.nombre)S.nombre=('Mi '+r.modelo).slice(0,30);
     close();applyCfg();render();save();$('#hdrSub').textContent=`Listo: ${r.datos.length} datos y ${r.plan.length} tareas${r.modelo?' de '+r.modelo:''}. Revísalos.`;return true};
-  const copy=async()=>{let ok=false;try{await navigator.clipboard.writeText(aiPrompt());ok=true}catch(e){const t=document.createElement('textarea');t.value=aiPrompt();dF.appendChild(t);t.select();try{ok=document.execCommand('copy')}catch(_){}t.remove()}$('#aiCopy').textContent=ok?'✓ Copiadas. Ahora abre una IA':'No se pudo copiar';return ok};
+  const copy=async()=>{let ok=false;try{await navigator.clipboard.writeText(aiPrompt());ok=true}catch(e){const t=document.createElement('textarea');t.value=aiPrompt();dF.appendChild(t);t.select();try{ok=document.execCommand('copy')}catch(_){}t.remove()}$('#aiCopy').textContent=ok?'✓ Copiadas. Ahora abre una IA':'No se pudo copiar';if(ok)flag(true);return ok};
   $('#aiCopy').onclick=copy;
   const done=r=>{const el=$('#aiPdfN');if(!el)return;if(!r.n){el.textContent='Manual cargado, pero no he encontrado los datos en él. Escríbelos a mano tocándolos en Inicio, o usa una IA (abajo).';$('#aiMore').open=true;return}
     el.textContent=`✓ He rellenado ${r.n} de ${r.tot} datos rápidos (${r.names.join(', ')}). Revísalos en Inicio: al lado de cada uno pone la página del manual.`;$('#hdrSub').textContent=`Rellenados ${r.n} datos desde el manual. Revísalos.`};
@@ -442,7 +443,11 @@ $('#aiFill').onclick=()=>{dlg.classList.add('wide');
   const showBox=msg=>{$('#aiR').style.display='';$('#aiR').focus();if(msg)$('#aiN').textContent=msg};
   $('#aiPaste').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){}if(!t){showBox('No he podido leer el portapapeles. Pega la respuesta en el recuadro.');return}if(!apply(t))showBox()};
   $('#aiR').oninput=()=>{if($('#aiR').value.includes('}'))apply($('#aiR').value)};
-  $('#dNo').onclick=close;dF.onkeydown=null;dlg.showModal();dlg.scrollTop=0};
+  $('#dNo').onclick=close;dF.onkeydown=null;dlg.showModal();dlg.scrollTop=0;dlg.addEventListener('close',()=>flag(false),{once:true});
+  if(resume){$('#aiMore').open=true;$('#aiN').textContent='Has vuelto de la IA. Copia allí su respuesta y pulsa «Pegar respuesta de la IA».';setTimeout(()=>$('#aiPaste').scrollIntoView({block:'center'}),50)}};
+$('#aiFill').onclick=()=>openAI(false);
+// si el móvil recargó la app mientras estabas en la IA, volver al mismo paso
+setTimeout(()=>{let t=0;try{t=+localStorage.getItem('mimoto-aiflow')||0}catch(e){}if(t&&Date.now()-t<3600e3){openAI(true)}},300);
 // ---- sacar datos rápidos del PDF sin IA ----
 function extractSpecs(pages,ev){
   const prio=p=>/caracter[ií]sticas|especificaciones|datos t[ée]cnicos|ficha t[ée]cnica|specifications|capacidades/i.test(p.t)?0:1;
@@ -495,7 +500,7 @@ function parseAI(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<
   return{modelo:str(j.modelo,40),datos,plan}}
 // ---- sugerencias o fallos ----
 const FEEDBACK={wa:'',mail:'mifichaje.sugerencias@gmail.com'};
-const APPV='18';
+const APPV='19';
 $('#fbBtn').onclick=()=>{dF.innerHTML=`<h3>Sugerencia o fallo</h3><div class="seg" id="fbT" style="margin:4px 0 6px"><button type="button" data-t="Fallo" aria-pressed="true">Algo falla</button><button type="button" data-t="Sugerencia" aria-pressed="false">Tengo una idea</button></div>
   <label for="fbX">Cuéntalo con tus palabras</label><textarea id="fbX" rows="5" style="resize:vertical" placeholder="Qué estabas haciendo y qué ha pasado…"></textarea><p class="note" id="fbN">Se añade el modelo de tu moto y tu tipo de móvil para que sea más fácil arreglarlo.</p>
   <div class="btns" style="margin-top:12px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button><button type="button" class="pri" id="dOk">Enviar</button></div>`;
@@ -750,7 +755,7 @@ $('#bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   catch(err){$('#bkNote').textContent='Ese archivo no es una copia de esta app.'}};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:'){const had=!!navigator.serviceWorker.controller;let rl=false;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||rl)return;rl=true;const go=()=>location.reload();if(dlg.open||document.hidden){const w=()=>{if(!dlg.open&&!document.hidden){document.removeEventListener('visibilitychange',w);dlg.removeEventListener('close',w);go()}};dlg.addEventListener('close',w);document.addEventListener('visibilitychange',w)}else go()});
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
 boot();
 }
