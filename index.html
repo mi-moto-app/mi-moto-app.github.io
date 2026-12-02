@@ -138,7 +138,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 .hero button{position:absolute;right:10px;bottom:10px;background:rgb(255 255 255/.9);color:#14171a}
 .top2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:10px;margin-bottom:14px}.top2 .hero{aspect-ratio:auto;margin:0;min-height:150px}.top2 .card{display:flex;align-items:center;padding:8px}.top2 .fig{width:100%}
 @media(max-width:480px){.top2 .fig{height:118px}.hero button{right:6px;bottom:6px;font-size:12px;min-height:30px;padding:4px 8px}}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;margin-bottom:12px;background:var(--panel)}
+.seg.tipo{display:flex;width:100%;margin:0 0 4px}.seg.tipo button{flex:1}.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;margin-bottom:12px;background:var(--panel)}
 .seg button{border:0;min-height:36px;padding:6px 14px;font-size:14px;background:none;border-radius:9px}
 .seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 2px rgb(0 0 0/.15)}
 .grp{margin-bottom:12px}.grp h3{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font:700 20px/1.2 'Barlow Condensed',sans-serif;margin:0 0 6px}.grp h3 span{font:500 14px Barlow,sans-serif;color:var(--mute)}
@@ -170,6 +170,7 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
     <div class="hero" id="hero"><img id="motoImg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 150'%3E%3Cg fill='%23b7bec5'%3E%3Cpath d='M30 104c0-24 14-40 36-44l44-2c8 0 12 4 12 10v22h38l10-48-10-14h-8v-10h22l8 16-14 66c-2 8-8 12-16 12H38c-5 0-8-3-8-8z'/%3E%3Crect x='60' y='42' width='56' height='14' rx='7'/%3E%3C/g%3E%3Cg fill='none' stroke='%238d959d' stroke-width='9'%3E%3Ccircle cx='62' cy='114' r='20'/%3E%3Ccircle cx='186' cy='114' r='20'/%3E%3C/g%3E%3C/svg%3E" alt="Tu moto"><button class="sm" type="button" id="fotoBtn">Poner mi foto</button><input type="file" id="fotoFile" accept="image/*" hidden></div>
     <div class="card"><div class="fig" id="gauge"></div></div>
     </div>
+    <div class="seg tipo" id="tipoSeg" role="group" aria-label="Tipo de moto"><button type="button" data-t="gas" aria-pressed="true">⛽ Gasolina</button><button type="button" data-t="ev" aria-pressed="false">⚡ Eléctrica</button></div>
 
     <h2>Lo próximo</h2>
     <div class="card" id="nextList"></div>
@@ -183,7 +184,6 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
     <div class="seg" id="planMode" role="group" aria-label="Ver el plan"><button type="button" data-m="lista" aria-pressed="true">Lista</button><button type="button" data-m="km" aria-pressed="false">Por km</button><button type="button" data-m="fecha" aria-pressed="false">Por fecha</button></div>
     <div id="allList"></div>
     <h2>Mi moto</h2>
-    <div class="seg" id="tipoSeg" role="group" aria-label="Tipo de moto"><button type="button" data-t="gas" aria-pressed="true">⛽ Gasolina</button><button type="button" data-t="ev" aria-pressed="false">⚡ Eléctrica</button></div>
     <p class="note" id="miNote"></p>
     <div class="btns"><button type="button" class="pri" id="aiFill">Rellenar con una IA</button><button type="button" id="edSpecs">Editar datos rápidos</button><button type="button" id="edPlan">Editar plan de mantenimiento</button></div>
     <h2>Historial</h2>
@@ -196,7 +196,7 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
     <h2>Sugerencias o fallos</h2>
     <p class="note">¿Algo no funciona o echas algo en falta? Cuéntalo y le llega al creador de la app.</p>
     <div class="btns"><button type="button" class="pri" id="fbBtn">Enviar sugerencia o fallo</button></div>
-    <p class="note" id="appVer" style="margin-top:14px">Versión 15 · Foto del icono: Adam Skrinnikoff (Unsplash)</p>
+    <p class="note" id="appVer" style="margin-top:14px">Versión 16 · Foto del icono: Adam Skrinnikoff (Unsplash)</p>
   </section>
 
   <section id="v-man" hidden>
@@ -414,12 +414,15 @@ Reglas:
 - Todo en español.`;
 const aiPrompt=()=>isEV()?AI_PROMPT_EV:AI_PROMPT_GAS;
 $('#aiFill').onclick=()=>{dlg.classList.add('wide');
-  dF.innerHTML=`<h3>Rellenar con una IA</h3><p class="note">Solo son 2 pasos. Sirve cualquier IA que acepte archivos.</p>
-  <div class="step">1. Copia las instrucciones y abre una IA</div>
+  dF.innerHTML=`<h3>Rellenar con una IA</h3><p class="note">Sirve cualquier IA que acepte archivos.</p>
+  <div class="step">1. Elige el PDF del manual de tu moto</div>
+  <div class="btns"><button type="button" class="pri" id="aiPdfBtn">📄 Elegir PDF</button><input type="file" id="aiPdf" accept="application/pdf,.pdf" hidden></div>
+  <p class="note" id="aiPdfN" style="margin:6px 0 0">Se queda guardado en la pestaña Manual para buscar en él.</p>
+  <div class="step">2. Copia las instrucciones y abre una IA</div>
   <div class="btns"><button type="button" class="pri" id="aiCopy">📋 Copiar instrucciones</button></div>
   <div class="btns" style="margin-top:8px"><button type="button" class="sm" data-ai="https://chatgpt.com/">ChatGPT</button><button type="button" class="sm" data-ai="https://gemini.google.com/">Gemini</button><button type="button" class="sm" data-ai="https://claude.ai/new">Claude</button></div>
-  <p class="note" style="margin:6px 0 0">Allí pega las instrucciones, adjunta el PDF del manual y envía. Cuando conteste, copia su respuesta.</p>
-  <div class="step">2. Vuelve aquí y pulsa</div>
+  <p class="note" style="margin:6px 0 0">Allí pega las instrucciones, adjunta ese mismo PDF y envía. Cuando conteste, copia su respuesta.</p>
+  <div class="step">3. Vuelve aquí y pulsa</div>
   <div class="btns"><button type="button" class="pri" id="aiPaste">📥 Pegar respuesta de la IA</button></div>
   <textarea class="aip" id="aiR" placeholder="Mantén pulsado aquí y elige Pegar" style="display:none;margin-top:8px"></textarea><p class="note" id="aiN"></p>
   <div class="btns" style="margin-top:12px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button></div>`;
@@ -429,6 +432,10 @@ $('#aiFill').onclick=()=>{dlg.classList.add('wide');
     close();applyCfg();render();save();$('#hdrSub').textContent=`Listo: ${r.datos.length} datos y ${r.plan.length} tareas${r.modelo?' de '+r.modelo:''}. Revísalos.`;return true};
   const copy=async()=>{let ok=false;try{await navigator.clipboard.writeText(aiPrompt());ok=true}catch(e){const t=document.createElement('textarea');t.value=aiPrompt();dF.appendChild(t);t.select();try{ok=document.execCommand('copy')}catch(_){}t.remove()}$('#aiCopy').textContent=ok?'✓ Copiadas. Ahora abre una IA':'No se pudo copiar';return ok};
   $('#aiCopy').onclick=copy;
+  idb('get',K('manual')).then(own=>{if(own&&$('#aiPdfN')){$('#aiPdfN').textContent='Ya tienes cargado «'+own.name+'» en Manual. Si es otro, elige el nuevo.';$('#aiPdfBtn').textContent='📄 Cambiar PDF';$('#aiPdfBtn').classList.remove('pri')}});
+  $('#aiPdfBtn').onclick=()=>$('#aiPdf').click();
+  $('#aiPdf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const n=await loadPdf(f,t=>$('#aiPdfN').textContent=t);
+    if(n){$('#aiPdfN').textContent=`✓ «${f.name.replace(/\.pdf$/i,'')}» cargado en la pestaña Manual (${n} págs.). Adjunta este mismo PDF en la IA.`;$('#aiPdfBtn').textContent='📄 Cambiar PDF';$('#aiPdfBtn').classList.remove('pri')}};
   dF.querySelectorAll('[data-ai]').forEach(b=>b.onclick=()=>{copy();window.open(b.dataset.ai,'_blank','noopener')});
   const showBox=msg=>{$('#aiR').style.display='';$('#aiR').focus();if(msg)$('#aiN').textContent=msg};
   $('#aiPaste').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){}if(!t){showBox('No he podido leer el portapapeles. Pega la respuesta en el recuadro.');return}if(!apply(t))showBox()};
@@ -443,7 +450,7 @@ function parseAI(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<
   return{modelo:str(j.modelo,40),datos,plan}}
 // ---- sugerencias o fallos ----
 const FEEDBACK={wa:'',mail:'mifichaje.sugerencias@gmail.com'};
-const APPV='15';
+const APPV='16';
 $('#fbBtn').onclick=()=>{dF.innerHTML=`<h3>Sugerencia o fallo</h3><div class="seg" id="fbT" style="margin:4px 0 6px"><button type="button" data-t="Fallo" aria-pressed="true">Algo falla</button><button type="button" data-t="Sugerencia" aria-pressed="false">Tengo una idea</button></div>
   <label for="fbX">Cuéntalo con tus palabras</label><textarea id="fbX" rows="5" style="resize:vertical" placeholder="Qué estabas haciendo y qué ha pasado…"></textarea><p class="note" id="fbN">Se añade el modelo de tu moto y tu tipo de móvil para que sea más fácil arreglarlo.</p>
   <div class="btns" style="margin-top:12px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button><button type="button" class="pri" id="dOk">Enviar</button></div>`;
@@ -521,13 +528,15 @@ async function manInfo(){const own=await idb('get',K('manual'));$('#manName').te
 setTimeout(manInfo,0);
 function loadScript(src){return new Promise((ok,ko)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=ko;document.head.appendChild(e)})}
 $('#manBtn').onclick=()=>$('#manFile').click();
-$('#manFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const box=$('#hits');box.hidden=false;box.textContent='Leyendo el PDF…';
+async function loadPdf(f,say){say('Leyendo el PDF…');
   try{const B='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';if(!window.pdfjsLib)await loadScript(B+'pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=B+'pdf.worker.min.js';
     const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;const pages=[];
-    for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const tc=await pg.getTextContent();pages.push({p:i,t:tc.items.map(x=>x.str).join(' ').replace(/\s+/g,' ').trim()});if(i%10===0)box.textContent=`Leyendo el PDF… página ${i} de ${pdf.numPages}`}
-    const chars=pages.reduce((n,p)=>n+p.t.length,0);if(chars<200){box.textContent='Ese PDF no tiene texto que se pueda buscar (parece escaneado).';return}
-    await idb('put',K('manual'),{name:f.name.replace(/\.pdf$/i,'').slice(0,60),pages});PAGES=null;await manInfo();box.textContent='Manual cargado. Ya puedes buscar en él. Las páginas son las del PDF.'}
-  catch(err){box.textContent='No he podido leer ese PDF. Comprueba que tienes internet la primera vez.'}};
+    for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const tc=await pg.getTextContent();pages.push({p:i,t:tc.items.map(x=>x.str).join(' ').replace(/\s+/g,' ').trim()});if(i%10===0)say(`Leyendo el PDF… página ${i} de ${pdf.numPages}`)}
+    const chars=pages.reduce((n,p)=>n+p.t.length,0);if(chars<200){say('Ese PDF no tiene texto que se pueda buscar (parece escaneado).');return false}
+    await idb('put',K('manual'),{name:f.name.replace(/\.pdf$/i,'').slice(0,60),pages});PAGES=null;await manInfo();return pages.length}
+  catch(err){say('No he podido leer ese PDF. Comprueba que tienes internet la primera vez.');return false}}
+$('#manFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const box=$('#hits');box.hidden=false;
+  if(await loadPdf(f,t=>box.textContent=t))box.textContent='Manual cargado. Ya puedes buscar en él. Las páginas son las del PDF.'};
 $('#manReset').onclick=async()=>{await idb('del',K('manual'));S.zman=false;save();PAGES=null;await manInfo();$('#hits').hidden=true};
 $('#manZ').onclick=async()=>{S.zman=true;save();PAGES=null;await manInfo();$('#hits').hidden=true};
 
