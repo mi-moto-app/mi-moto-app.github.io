@@ -185,7 +185,7 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
     <div id="allList"></div>
     <h2>Mi moto</h2>
     <p class="note" id="miNote"></p>
-    <div class="btns"><button type="button" class="pri" id="aiFill">Rellenar con una IA</button><button type="button" id="edSpecs">Editar datos rápidos</button><button type="button" id="edPlan">Editar plan de mantenimiento</button></div>
+    <div class="btns"><button type="button" class="pri" id="aiFill">📄 Rellenar desde el manual</button><button type="button" id="edSpecs">Editar datos rápidos</button><button type="button" id="edPlan">Editar plan de mantenimiento</button></div>
     <h2>Historial</h2>
     <div class="card" id="logList"></div>
     <h2>Copia de seguridad</h2>
@@ -196,7 +196,7 @@ dialog.wide{width:min(560px,94vw);max-height:88vh}
     <h2>Sugerencias o fallos</h2>
     <p class="note">¿Algo no funciona o echas algo en falta? Cuéntalo y le llega al creador de la app.</p>
     <div class="btns"><button type="button" class="pri" id="fbBtn">Enviar sugerencia o fallo</button></div>
-    <p class="note" id="appVer" style="margin-top:14px">Versión 17</p>
+    <p class="note" id="appVer" style="margin-top:14px">Versión 18</p>
   </section>
 
   <section id="v-man" hidden>
@@ -266,7 +266,7 @@ const DEF_SPECS=ZONTES_SPECS.map(x=>[x[0],'','']);
 const EV_LABELS=['Batería','Autonomía','Tiempo de carga','Cargador / conector','Potencia','Neumático delantero','Neumático trasero','Líquido de frenos'];
 const EV_SPECS=EV_LABELS.map(x=>[x,'','']);
 const EV_T=[
- {id:'rev',n:'Revisión oficial',km:5000,m:12,first:1000,fm:3,w:'Taller',d:'Intervalo orientativo. Pon el de tu manual con «Rellenar con una IA» o a mano.'},
+ {id:'rev',n:'Revisión oficial',km:5000,m:12,first:1000,fm:3,w:'Taller',d:'Intervalo orientativo. Pon el de tu manual a mano o con una IA.'},
  {id:'brk',n:'Pastillas y discos de freno',km:5000,m:12,w:'Taller',d:'Revisar desgaste. En las eléctricas se gastan menos si usas la regeneración.'},
  {id:'bfl',n:'Líquido de frenos',m:24,w:'Taller'},
  {id:'tyre',n:'Neumáticos: desgaste y presión',km:1000,m:1,w:'Tú',d:'El peso de la batería las gasta antes: revisa la presión cada mes.'},
@@ -336,7 +336,7 @@ function planHtml(all){
 $('#planMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;planMode=b.dataset.m;try{localStorage.setItem('z368-plan',planMode)}catch(err){}
   for(const x of $('#planMode').children)x.setAttribute('aria-pressed',x===b);render()};
 function renderTipo(){for(const b of $('#tipoSeg').children)b.setAttribute('aria-pressed',b.dataset.t===(isEV()?'ev':'gas'));
-  $('#miNote').textContent=isEV()?'Los datos rápidos vienen en blanco y el plan es uno orientativo para eléctricas. Pide a una IA que lea tu manual y los rellene, o toca cada dato en Inicio.':'Los datos rápidos vienen en blanco: toca cada uno en Inicio para rellenarlo, o pide a una IA (ChatGPT, Gemini, Claude…) que lea tu manual y los rellene. El plan viene con el de la Zontes 368G; cámbialo si tu moto es otra.'}
+  $('#miNote').textContent=isEV()?'Los datos rápidos vienen en blanco y el plan es uno orientativo para eléctricas. Usa «Rellenar desde el manual» con el PDF de tu moto, o toca cada dato en Inicio.':'Los datos rápidos vienen en blanco: usa «Rellenar desde el manual» con el PDF de tu moto, o toca cada uno en Inicio. El plan viene con el de la Zontes 368G; cámbialo si tu moto es otra.'}
 $('#tipoSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.t;if((t==='ev')===isEV())return;
   const go=()=>{S.tipo=t;delete S.specs;delete S.tasks;applyCfg();render();save()};
   if(!S.specs&&!S.tasks){go();return}
@@ -346,7 +346,7 @@ function render(){renderTipo();
   for(const x of $('#planMode').children)x.setAttribute('aria-pressed',x.dataset.m===planMode);
   $('#odoTxt').textContent=fmt(S.odo).padStart(5,'0');$('#appName').firstChild.textContent=(S.nombre||'Mi moto')+' ';{const L_=(S.nombre||'Mi moto').length;$('#appName').style.fontSize=L_>20?'22px':L_>14?'27px':''}
   const all=T.map(due).sort((a,b)=>b.f-a.f);
-  const h=$('#hello');h.hidden=S.setup;h.innerHTML='Pulsa el cuentakilómetros negro de arriba para poner los km de tu moto y la fecha de compra. Luego, en Mantenimiento, usa <b>Rellenar con una IA</b> para poner los datos y el plan de tu moto.';
+  const h=$('#hello');h.hidden=S.setup;h.innerHTML='Pulsa el cuentakilómetros negro de arriba para poner los km de tu moto y la fecha de compra. Luego, en Mantenimiento, usa <b>Rellenar desde el manual</b> para poner los datos de tu moto.';
   $('#nextList').innerHTML=all.slice(0,4).map(x=>rowHtml(x,false)).join('');
   $('#allList').innerHTML=planHtml(all);
   $('#logList').innerHTML=S.log.length?S.log.slice().reverse().map(l=>`<div class="row"><div><b>${esc((T.find(t=>t.id===l.task)||{}).n||l.task)}</b><div class="meta">${esc(fdate(l.date))} · ${fmt(l.km)} km</div></div><span class="btns"><button class="sm" data-edit="${esc(l.id)}">Editar</button><button class="sm" data-undo="${esc(l.id)}">Quitar</button></span></div>`).join(''):'<p class="note">Aún no has apuntado nada. Cuando hagas una revisión o un cambio, pulsa «Hecho» arriba.</p>';
@@ -414,33 +414,78 @@ Reglas:
 - Todo en español.`;
 const aiPrompt=()=>isEV()?AI_PROMPT_EV:AI_PROMPT_GAS;
 $('#aiFill').onclick=()=>{dlg.classList.add('wide');
-  dF.innerHTML=`<h3>Rellenar con una IA</h3><p class="note">Sirve cualquier IA que acepte archivos.</p>
-  <div class="step">1. Elige el PDF del manual de tu moto</div>
-  <div class="btns"><button type="button" class="pri" id="aiPdfBtn">📄 Elegir PDF</button><input type="file" id="aiPdf" accept="application/pdf,.pdf" hidden></div>
+  dF.innerHTML=`<h3>Rellenar desde el manual</h3><p class="note">Elige el PDF del manual de tu moto y la app saca sola los datos rápidos. Sin IA ni claves.</p>
+  <div class="btns"><button type="button" class="pri" id="aiPdfBtn">📄 Elegir PDF</button><button type="button" id="aiUse" hidden>Usar el que ya tengo</button><input type="file" id="aiPdf" accept="application/pdf,.pdf" hidden></div>
   <p class="note" id="aiPdfN" style="margin:6px 0 0">Se queda guardado en la pestaña Manual para buscar en él.</p>
-  <div class="step">2. Copia las instrucciones y abre una IA</div>
+  <details id="aiMore" style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">¿Quieres también el plan de mantenimiento? Con una IA (opcional)</summary>
+  <div class="step">1. Copia las instrucciones y abre una IA</div>
   <div class="btns"><button type="button" class="pri" id="aiCopy">📋 Copiar instrucciones</button></div>
   <div class="btns" style="margin-top:8px"><button type="button" class="sm" data-ai="https://chatgpt.com/">ChatGPT</button><button type="button" class="sm" data-ai="https://gemini.google.com/">Gemini</button><button type="button" class="sm" data-ai="https://claude.ai/new">Claude</button></div>
-  <p class="note" style="margin:6px 0 0">Allí pega las instrucciones, adjunta ese mismo PDF y envía. Cuando conteste, copia su respuesta.</p>
-  <div class="step">3. Vuelve aquí y pulsa</div>
+  <p class="note" style="margin:6px 0 0">Allí pega las instrucciones, adjunta el PDF del manual y envía. Cuando conteste, copia su respuesta.</p>
+  <div class="step">2. Vuelve aquí y pulsa</div>
   <div class="btns"><button type="button" class="pri" id="aiPaste">📥 Pegar respuesta de la IA</button></div>
-  <textarea class="aip" id="aiR" placeholder="Mantén pulsado aquí y elige Pegar" style="display:none;margin-top:8px"></textarea><p class="note" id="aiN"></p>
-  <div class="btns" style="margin-top:12px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button></div>`;
+  <textarea class="aip" id="aiR" placeholder="Mantén pulsado aquí y elige Pegar" style="display:none;margin-top:8px"></textarea><p class="note" id="aiN"></p></details>
+  <div class="btns" style="margin-top:12px;justify-content:flex-end"><button type="button" id="dNo">Cerrar</button></div>`;
   const close=()=>{dlg.close();dlg.classList.remove('wide')};
   const apply=txt=>{const r=parseAI(txt);if(typeof r==='string'){$('#aiN').textContent=r;return false}
     if(r.datos.length){const nk=v=>norm(v).replace(/[^a-z]/g,'');const base=SPECS.map(y=>y.slice());const used=new Set();for(const b of base){const m=r.datos.findIndex((d,k)=>!used.has(k)&&(nk(d[0])===nk(b[0])||nk(d[0]).startsWith(nk(b[0]).slice(0,8))));if(m>=0){used.add(m);b[1]=r.datos[m][1];b[2]=r.datos[m][2]}}r.datos.forEach((d,k)=>{if(!used.has(k))base.push(d)});S.specs=base}if(r.plan.length)S.tasks=r.plan;if(r.modelo&&!S.nombre)S.nombre=('Mi '+r.modelo).slice(0,30);
     close();applyCfg();render();save();$('#hdrSub').textContent=`Listo: ${r.datos.length} datos y ${r.plan.length} tareas${r.modelo?' de '+r.modelo:''}. Revísalos.`;return true};
   const copy=async()=>{let ok=false;try{await navigator.clipboard.writeText(aiPrompt());ok=true}catch(e){const t=document.createElement('textarea');t.value=aiPrompt();dF.appendChild(t);t.select();try{ok=document.execCommand('copy')}catch(_){}t.remove()}$('#aiCopy').textContent=ok?'✓ Copiadas. Ahora abre una IA':'No se pudo copiar';return ok};
   $('#aiCopy').onclick=copy;
-  idb('get',K('manual')).then(own=>{if(own&&$('#aiPdfN')){$('#aiPdfN').textContent='Ya tienes cargado «'+own.name+'» en Manual. Si es otro, elige el nuevo.';$('#aiPdfBtn').textContent='📄 Cambiar PDF';$('#aiPdfBtn').classList.remove('pri')}});
+  const done=r=>{const el=$('#aiPdfN');if(!el)return;if(!r.n){el.textContent='Manual cargado, pero no he encontrado los datos en él. Escríbelos a mano tocándolos en Inicio, o usa una IA (abajo).';$('#aiMore').open=true;return}
+    el.textContent=`✓ He rellenado ${r.n} de ${r.tot} datos rápidos (${r.names.join(', ')}). Revísalos en Inicio: al lado de cada uno pone la página del manual.`;$('#hdrSub').textContent=`Rellenados ${r.n} datos desde el manual. Revísalos.`};
+  idb('get',K('manual')).then(own=>{if(own&&$('#aiPdfN')){$('#aiPdfN').textContent='Ya tienes cargado «'+own.name+'» en Manual. Úsalo o elige otro.';$('#aiPdfBtn').textContent='📄 Elegir otro PDF';$('#aiPdfBtn').classList.remove('pri');$('#aiUse').hidden=false;$('#aiUse').classList.add('pri');$('#aiUse').onclick=()=>done(fillFromPages(own.pages,true))}});
   $('#aiPdfBtn').onclick=()=>$('#aiPdf').click();
-  $('#aiPdf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const n=await loadPdf(f,t=>$('#aiPdfN').textContent=t);
-    if(n){$('#aiPdfN').textContent=`✓ «${f.name.replace(/\.pdf$/i,'')}» cargado en la pestaña Manual (${n} págs.). Adjunta este mismo PDF en la IA.`;$('#aiPdfBtn').textContent='📄 Cambiar PDF';$('#aiPdfBtn').classList.remove('pri')}};
+  $('#aiPdf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('#aiUse').hidden=true;const n=await loadPdf(f,t=>$('#aiPdfN').textContent=t);
+    if(n){$('#aiPdfBtn').textContent='📄 Elegir otro PDF';$('#aiPdfBtn').classList.remove('pri');const own=await idb('get',K('manual'));done(fillFromPages(own.pages,true))}};
   dF.querySelectorAll('[data-ai]').forEach(b=>b.onclick=()=>{copy();window.open(b.dataset.ai,'_blank','noopener')});
   const showBox=msg=>{$('#aiR').style.display='';$('#aiR').focus();if(msg)$('#aiN').textContent=msg};
   $('#aiPaste').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){}if(!t){showBox('No he podido leer el portapapeles. Pega la respuesta en el recuadro.');return}if(!apply(t))showBox()};
   $('#aiR').oninput=()=>{if($('#aiR').value.includes('}'))apply($('#aiR').value)};
   $('#dNo').onclick=close;dF.onkeydown=null;dlg.showModal();dlg.scrollTop=0};
+// ---- sacar datos rápidos del PDF sin IA ----
+function extractSpecs(pages,ev){
+  const prio=p=>/caracter[ií]sticas|especificaciones|datos t[ée]cnicos|ficha t[ée]cnica|specifications|capacidades/i.test(p.t)?0:1;
+  const P=pages.filter(p=>!/\.{10,}/.test(p.t)).sort((a,b)=>prio(a)-prio(b)||a.p-b.p);
+  const num=s=>+String(s).replace(/\.(?=\d{3}(?!\d))/g,'').replace(',','.');
+  const VOL=/(\d{1,4}(?:[.,]\d{1,3})?)\s?(cc|ml|cm3|cm³|litros|liters|litres|l)(?![a-z\/])/gi;
+  const cc=m=>{const n=num(m[1]);return /^l/i.test(m[2])?n*1000:n};
+  // all matches of val within win chars after the first label hit (page by page)
+  const near=(lab,val,win,ok=()=>true)=>{for(const p of P){const lr=new RegExp(lab.source,'gi');let m;while((m=lr.exec(p.t))){const s=m.index+m[0].length,seg=p.t.slice(s,s+win);const out=[];for(const v of seg.matchAll(new RegExp(val.source,'gi')))if(ok(v))out.push(v);const st=seg.search(STOP),pre=st>0?out.filter(v=>v.index<st):[];if(out.length)return{all:pre.length?pre:out,p:p.p}}}return null};
+  const onPage=(lab,val,ok=()=>true)=>{for(const p of P){if(!lab.test(p.t))continue;const out=[...p.t.matchAll(new RegExp(val.source,'gi'))].filter(ok);if(out.length)return{all:out,p:p.p}}return null};
+  const STOP=/refrigerante|anticongelante|coolant|neum[aá]tico|buj[ií]a|bater[ií]a|dep[oó]sito|combustible|transmisi[oó]n|reductora|caja de cambios|aceite|frenos|autonom|cargador|potencia/i;
+  const tidy=s=>s.replace(/\s+/g,' ').trim();
+  const fmtcc=n=>n>=1000&&n%50===0?(n/1000).toLocaleString('es-ES',{maximumFractionDigits:2})+' l':n.toLocaleString('es-ES')+' cc';
+  const range=(r,note)=>{if(!r)return null;const v=[...new Set(r.all.map(cc))].sort((a,b)=>a-b);const val=v.length>1?fmtcc(v[0])+' – '+fmtcc(v[v.length-1]):fmtcc(v[0]);return[val,(v.length>1&&note?note+' ':'')+'Pág. '+r.p]};
+  const first=(r,f=x=>x)=>r?[tidy(f(r.all[0][0])),'Pág. '+r.p]:null;
+  const out={};
+  // neumáticos: first two distinct sizes on a tyre page
+  const TY=/\b\d{2,3}\/\d{2,3}\s?(?:-|Z?R|\s)\s?\d{2}\b/;
+  const ty=onPage(/neum[aá]tico|cubierta|tyre|tire/i,TY);
+  if(ty){const d=[...new Set(ty.all.map(m=>m[0].replace(/\s+/g,'')))];out['Neumático delantero']=[d[0],'Pág. '+ty.p];out['Neumático trasero']=[d[1]||d[0],'Pág. '+ty.p]}
+  if(ev){
+    out['Batería']=first(near(/bater[ií]a|battery/i,/\b\d{2,3}(?:[,.]\d)?\s?V\s?[\/ ]?\s?\d{1,3}(?:[,.]\d)?\s?Ah\b|\b\d{1,2}(?:[,.]\d{1,2})?\s?kWh\b/,200))||first(onPage(/./,/\b\d{1,2}(?:[,.]\d{1,2})?\s?kWh\b/));
+    out['Autonomía']=first(near(/autonom[ií]a|range/i,/\b\d{2,3}\s?km\b(?!\s?\/)/,150));
+    out['Tiempo de carga']=first(near(/tiempo de (?:re)?carga|carga completa|charging time/i,/\b\d{1,2}(?:[,.]\d)?(?:\s?[-–a]\s?\d{1,2}(?:[,.]\d)?)?\s?(?:h|horas|hours)\b/,150));
+    out['Cargador / conector']=first(near(/cargador|charger/i,/\b\d{2,4}\s?W\b|\b\d{1,2}(?:[,.]\d)?\s?A\b/,120));
+    out['Potencia']=first(near(/potencia|power/i,/\b\d{1,3}(?:[,.]\d{1,2})?\s?kW\b|\b\d{3,5}\s?W\b/,150));
+    out['Líquido de frenos']=first(onPage(/./,/\bDOT\s?[345](?:\.1)?\b/i));
+  }else{
+    {const r=near(/refrigerante|anticongelante|coolant/i,VOL,120,m=>cc(m)>=200&&cc(m)<=5000);if(r)r.all=r.all.slice(0,1);out['Refrigerante']=range(r,'')}
+    const oil=range(near(/aceite (?:del )?motor|engine oil|capacidad de aceite/i,VOL,200,m=>cc(m)>=500&&cc(m)<=6000),'Según cambies o no el filtro.');
+    const vis=onPage(/./,/\b(?:SAE\s?)?\d{1,2}W-?\d{2}\b/);
+    if(oil&&vis)oil[1]=tidy(vis.all[0][0].replace(/^SAE\s?/i,''))+'. '+oil[1];
+    out['Aceite motor']=oil;
+    out['Aceite transmisión']=range(near(/caja reductora|caja de cambios|aceite (?:de (?:la )?)?(?:transmisi[oó]n|reductora|engranajes?)|gear oil|final drive/i,VOL,200,m=>cc(m)>=50&&cc(m)<=600),'');
+    out['Depósito']=first(near(/dep[oó]sito(?: de)?(?: gasolina| combustible)?|fuel tank/i,/\b\d{1,2}(?:[,.]\d{1,2})?\s?(?:l|L|litros|liters|litres)\b(?!\s?\/)/,150,m=>{const n=num(m[0].match(/[\d.,]+/)[0]);return n>=4&&n<=40}));
+    out['Bujía']=first(onPage(/buj[ií]a|spark plug/i,/\b(?:NGK\s)?(?:LMAR|LKAR|DCPR|CPR|DPR|BPR|BKR|SIMR|LKR|CR|DR|BR|MR|IUH|IU|IK)\d{1,2}[A-Z]{0,4}(?:-\d{1,2})?\b/));
+    out['Batería']=first(onPage(/bater[ií]a|battery/i,/\b1[22]\s?V[\s,\/-]*\d{1,2}(?:[,.]\d+)?\s?Ah\b/i));
+  }
+  for(const k in out)if(!out[k])delete out[k];
+  return out}
+function fillFromPages(pages,overwrite){const x=extractSpecs(pages,isEV());const nk=v=>norm(v).replace(/[^a-z]/g,'');const base=SPECS.map(y=>y.slice());const names=[];
+  for(const b of base){const k=Object.keys(x).find(k=>nk(k)===nk(b[0]));if(k&&(overwrite||!b[1])){b[1]=x[k][0].slice(0,60);b[2]=x[k][1].slice(0,120);names.push(b[0])}}
+  if(names.length){S.specs=base;applyCfg();render();save()}return{n:names.length,tot:base.length,names}}
 function parseAI(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<a)return 'No encuentro el bloque de datos. Copia la respuesta entera de la IA.';
   let j;try{j=JSON.parse(txt.slice(a,b+1).replace(/[“”]/g,'"'))}catch(e){return 'La respuesta no tiene el formato correcto. Pide a la IA que te dé solo el bloque JSON.'}
   const str=(v,n)=>String(v??'').trim().slice(0,n),num=v=>{const n=Math.round(+String(v??'').replace(/[.\s]/g,'').replace(',','.'));return n>0?n:undefined};
@@ -450,7 +495,7 @@ function parseAI(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<
   return{modelo:str(j.modelo,40),datos,plan}}
 // ---- sugerencias o fallos ----
 const FEEDBACK={wa:'',mail:'mifichaje.sugerencias@gmail.com'};
-const APPV='17';
+const APPV='18';
 $('#fbBtn').onclick=()=>{dF.innerHTML=`<h3>Sugerencia o fallo</h3><div class="seg" id="fbT" style="margin:4px 0 6px"><button type="button" data-t="Fallo" aria-pressed="true">Algo falla</button><button type="button" data-t="Sugerencia" aria-pressed="false">Tengo una idea</button></div>
   <label for="fbX">Cuéntalo con tus palabras</label><textarea id="fbX" rows="5" style="resize:vertical" placeholder="Qué estabas haciendo y qué ha pasado…"></textarea><p class="note" id="fbN">Se añade el modelo de tu moto y tu tipo de móvil para que sea más fácil arreglarlo.</p>
   <div class="btns" style="margin-top:12px;justify-content:flex-end"><button type="button" id="dNo">Cancelar</button><button type="button" class="pri" id="dOk">Enviar</button></div>`;
@@ -536,7 +581,7 @@ async function loadPdf(f,say){say('Leyendo el PDF…');
     await idb('put',K('manual'),{name:f.name.replace(/\.pdf$/i,'').slice(0,60),pages});PAGES=null;await manInfo();return pages.length}
   catch(err){say('No he podido leer ese PDF. Comprueba que tienes internet la primera vez.');return false}}
 $('#manFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const box=$('#hits');box.hidden=false;
-  if(await loadPdf(f,t=>box.textContent=t))box.textContent='Manual cargado. Ya puedes buscar en él. Las páginas son las del PDF.'};
+  if(await loadPdf(f,t=>box.textContent=t)){const own=await idb('get',K('manual'));const r=fillFromPages(own.pages,false);box.textContent='Manual cargado. Ya puedes buscar en él. Las páginas son las del PDF.'+(r.n?` También he rellenado ${r.n} datos rápidos que tenías en blanco.`:'')}};
 $('#manReset').onclick=async()=>{await idb('del',K('manual'));S.zman=false;save();PAGES=null;await manInfo();$('#hits').hidden=true};
 $('#manZ').onclick=async()=>{S.zman=true;save();PAGES=null;await manInfo();$('#hits').hidden=true};
 
